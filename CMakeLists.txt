@@ -82,6 +82,9 @@ set(DANDELION_RENDER_SOURCES
     src/render/triangle.cpp
     src/render/preview_renderer.cpp
 )
+set(DANDELION_TRAIL_SOURCES
+    src/trail/trail_shader.cpp
+)
 set(DANDELION_GEOMETRY_SOURCES
     src/geometry/mesh.cpp
     src/geometry/halfedge_mesh.cpp
@@ -104,6 +107,7 @@ set(SOURCES
     ${DANDELION_RENDER_SOURCES}
     ${DANDELION_GEOMETRY_SOURCES}
     ${DANDELION_SIMULATION_SOURCES}
+    ${DANDELION_TRAIL_SOURCES}
     ${GLAD_SOURCES}
     ${IMGUI_SOURCES}
 )
