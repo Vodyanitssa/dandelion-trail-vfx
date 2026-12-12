@@ -1,7 +1,9 @@
 #pragma once
 
+#include <functional>
 #include <unordered_map>
 #include <memory>
+#include <vector>
 
 #include <spdlog/spdlog.h>
 
@@ -52,6 +54,10 @@ public:
      */
     void render(Scene& scene, WorkingMode mode, const DebugOptions& debug_options);
 
+    /*! \~chinese 注册一个在场景渲染结束后、UI 绘制之前执行的回调。 */
+    using PostRenderCallback = std::function<void(const Camera&)>;
+    void add_post_render_callback(PostRenderCallback callback);
+
 private:
 
     /*!
@@ -86,5 +92,6 @@ private:
     std::unordered_map<const LineSet*, std::unique_ptr<GL::DrawableLineSet>> general_linesets;
     std::unordered_map<const Mesh*, std::unique_ptr<GL::DrawableMesh>>       overlay_meshes;
     std::unordered_map<const LineSet*, std::unique_ptr<GL::DrawableLineSet>> overlay_linesets;
+    std::vector<PostRenderCallback>                                          post_render_callbacks;
     std::shared_ptr<spdlog::logger>                                          logger;
 };

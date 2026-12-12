@@ -59,6 +59,11 @@ void PreviewRenderer::delete_drawable_resources()
     overlay_linesets.clear();
 }
 
+void PreviewRenderer::add_post_render_callback(PostRenderCallback callback)
+{
+    post_render_callbacks.push_back(callback);
+}
+
 void PreviewRenderer::render(Scene& scene, WorkingMode mode, const DebugOptions& debug_options)
 {
     if (mode == WorkingMode::MODEL && scene.halfedge_mesh) {
@@ -203,6 +208,11 @@ void PreviewRenderer::render(Scene& scene, WorkingMode mode, const DebugOptions&
         GL_LINES, static_cast<GLsizei>(arrows->n_lines() * 2), GL_UNSIGNED_INT, (void*)0
     );
     glEnable(GL_DEPTH_TEST);
+
+    for (const auto& callback: post_render_callbacks) {
+        callback(scene.main_camera);
+    }
+
     // Primitive shader off
 }
 
