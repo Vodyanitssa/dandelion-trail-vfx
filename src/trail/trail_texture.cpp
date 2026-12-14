@@ -1,6 +1,6 @@
 #include "trail_texture.h"
 
-#include <glad/glad.h>
+#include "../platform/gl.hpp"
 #include <stb/stb_image.h>
 
 #include "../utils/logger.h"

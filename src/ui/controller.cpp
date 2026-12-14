@@ -1,6 +1,7 @@
 #include "controller.h"
 
 #include <algorithm>
+#include <chrono>
 #include <string>
 #include <vector>
 #include <array>
@@ -17,6 +18,9 @@
 #include "../utils/ray.h"
 #include "../utils/rendering.hpp"
 #include "../utils/logger.h"
+#include "../trail/particle_trail.h"
+#include "../trail/trail_interaction.h"
+#include "../trail/trail_ui.h"
 
 using Eigen::Matrix3f;
 using Eigen::Matrix4f;
@@ -186,6 +190,7 @@ void Controller::process_input()
             on_wheel_scrolled();
         }
     }
+    trail_interaction().process_input(*scene, mode, window_width, window_height);
     if (ImGui::IsKeyDown(ImGuiKey_Delete)) {
         Object** object_result = get_if<Object*>(&scene->selected_element);
         if (object_result != nullptr) {
@@ -242,11 +247,22 @@ void Controller::render(PreviewRenderer& renderer)
 {
     menubar->render(*scene);
     toolbar->render(*scene);
+    trail_particle_ui(*scene);
 
     ImGui::Render();
 
     if (mode == WorkingMode::SIMULATE && scene->check_during_simulation())
         scene->simulation_update();
+
+    static auto last_time = std::chrono::steady_clock::now();
+    const auto  now       = std::chrono::steady_clock::now();
+    float       dt        = std::chrono::duration<float>(now - last_time).count();
+    last_time             = now;
+    dt                    = std::clamp(dt, 0.0f, 0.1f);
+
+    trail_interaction().update(*scene, mode, dt);
+    particle_trail().update(*scene, dt);
+
     renderer.render(*scene, mode, debug_options);
 }
 
@@ -529,6 +545,8 @@ void Controller::on_translating(bool initial)
 void Controller::return_to_safe_state()
 {
     unselect();
+    trail_interaction().reset();
+    particle_trail().clear();
     mode = WorkingMode::LAYOUT;
     on_framebuffer_resized(window_width, window_height);
 }
