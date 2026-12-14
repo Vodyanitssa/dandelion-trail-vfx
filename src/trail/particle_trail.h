@@ -84,6 +84,12 @@ private:
     Eigen::Vector3f emitter_velocity_= Eigen::Vector3f::Zero();
     float           emit_accumulator_= 0.0f;
 
+    // Local-space bounds of the selected object, used to emit particles at
+    // the trailing side instead of inside the opaque mesh.
+    const Object*   bounds_object_    = nullptr;
+    Eigen::Vector3f local_bbox_center_ = Eigen::Vector3f::Zero();
+    Eigen::Vector3f local_half_extent_ = Eigen::Vector3f::Zero();
+
     std::mt19937 rng_{0x5eed1234u};
 
     std::unique_ptr<GL::VertexArrayObject>      vao_;

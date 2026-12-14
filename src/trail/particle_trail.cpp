@@ -80,6 +80,7 @@ void ParticleTrail::clear()
     has_last_center_  = false;
     emitter_velocity_ = Vector3f::Zero();
     emit_accumulator_ = 0.0f;
+    bounds_object_    = nullptr;
 }
 
 std::size_t ParticleTrail::active_count() const
@@ -218,7 +219,26 @@ void ParticleTrail::update(const Scene& scene, float dt)
 
     Vector3f emitter_center = Vector3f::Zero();
     if (selected != nullptr) {
-        emitter_center = selected->center;
+        if (selected != bounds_object_) {
+            bounds_object_     = selected;
+            local_bbox_center_ = Vector3f::Zero();
+            local_half_extent_ = Vector3f::Zero();
+            const auto& positions = selected->mesh.positions;
+            if (!positions.empty()) {
+                Vector3f min = positions.front();
+                Vector3f max = positions.front();
+                for (const Vector3f& p: positions) {
+                    min = min.cwiseMin(p);
+                    max = max.cwiseMax(p);
+                }
+                local_bbox_center_ = 0.5f * (min + max);
+                local_half_extent_ = 0.5f * (max - min);
+            }
+        }
+        const Matrix4f model         = selected->model();
+        const Vector3f visual_center = (model * local_bbox_center_.homogeneous()).head<3>();
+        emitter_center               = visual_center;
+        const Eigen::Matrix3f linear = model.block<3, 3>(0, 0);
 
         if (has_last_center_) {
             const Vector3f delta    = emitter_center - last_center_;
@@ -231,6 +251,29 @@ void ParticleTrail::update(const Scene& scene, float dt)
                 emit_accumulator_ = 0.0f;
             } else if (distance > 1e-4f) {
                 emitter_velocity_ = delta / dt;
+                const Vector3f motion_dir = delta.normalized();
+                // Distance from the visual center to the trailing surface of
+                // the object along the motion direction. Using the real mesh
+                // vertices keeps the trail attached to the object silhouette;
+                // very large meshes fall back to the bounding box support.
+                float trailing_extent = 0.0f;
+                const auto& positions = selected->mesh.positions;
+                if (!positions.empty() && positions.size() <= 20000) {
+                    const Vector3f local_dir = linear.transpose() * motion_dir;
+                    float          min_proj  = 0.0f;
+                    for (const Vector3f& p: positions) {
+                        const float proj = local_dir.dot(p - local_bbox_center_);
+                        if (proj < min_proj)
+                            min_proj = proj;
+                    }
+                    trailing_extent = -min_proj;
+                } else if (!positions.empty()) {
+                    trailing_extent =
+                        std::fabs(motion_dir.dot(linear.col(0) * local_half_extent_.x()))
+                        + std::fabs(motion_dir.dot(linear.col(1) * local_half_extent_.y()))
+                        + std::fabs(motion_dir.dot(linear.col(2) * local_half_extent_.z()));
+                }
+                const float trailing_offset = trailing_extent + config.particle_size * 0.5f;
 
                 const bool emitting =
                     config.enabled
@@ -254,7 +297,8 @@ void ParticleTrail::update(const Scene& scene, float dt)
                     for (int b = 0; b < bursts; ++b) {
                         const float fraction =
                             (static_cast<float>(b) + 0.5f) / static_cast<float>(bursts);
-                        const Vector3f spawn_position = last_center_ + delta * fraction;
+                        const Vector3f spawn_position =
+                            last_center_ + delta * fraction - motion_dir * trailing_offset;
                         Vector3f       spawn_velocity = emitter_velocity_ * emitter_velocity_inherit;
                         if (config.initial_speed > 0.0f) {
                             const Vector3f direction =
