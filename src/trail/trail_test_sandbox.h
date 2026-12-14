@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <memory>
 
 #include "../platform/gl.hpp"
@@ -33,12 +34,15 @@ private:
     bool initialized_       = false;
     bool initialize_failed_ = false;
 
+    std::chrono::steady_clock::time_point start_time_;
+
     std::unique_ptr<GL::VertexArrayObject>     vao_;
     std::unique_ptr<GL::ArrayBuffer<float, 3>> positions_;
     std::unique_ptr<GL::ArrayBuffer<float, 2>> uvs_;
     std::unique_ptr<GL::ArrayBuffer<float, 1>> lifetimes_;
     std::unique_ptr<GL::ElementArrayBuffer<3>> indices_;
-    std::unique_ptr<TrailShader>               shader_;
+    std::unique_ptr<TrailShader>               basic_shader_;
+    std::unique_ptr<TrailShader>               energy_shader_;
 };
 
 // Process-wide sandbox instance, created lazily on first use.

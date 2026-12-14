@@ -1,6 +1,7 @@
 #include "trail_test_sandbox.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 #include <Eigen/Core>
@@ -28,7 +29,8 @@ TrailTestSandbox::~TrailTestSandbox()
 
 void TrailTestSandbox::release()
 {
-    shader_.reset();
+    energy_shader_.reset();
+    basic_shader_.reset();
     indices_.reset();
     lifetimes_.reset();
     uvs_.reset();
@@ -45,14 +47,24 @@ void TrailTestSandbox::initialize()
 
     const auto logger = get_logger("Trail Sandbox");
 
-    shader_ = std::make_unique<TrailShader>(
+    basic_shader_ = std::make_unique<TrailShader>(
         "resources/shaders/trail_common.vert", "resources/shaders/trail_basic.frag"
     );
-    if (!shader_->load()) {
-        logger->error("Failed to load test sandbox shader");
+    if (!basic_shader_->load()) {
+        logger->error("Failed to load basic debug shader");
         initialize_failed_ = true;
         return;
     }
+
+    energy_shader_ = std::make_unique<TrailShader>(
+        "resources/shaders/trail_common.vert", "resources/shaders/trail_energy.frag"
+    );
+    if (!energy_shader_->load()) {
+        logger->error("Failed to load energy shader, falling back to basic");
+        energy_shader_.reset();
+    }
+
+    start_time_ = std::chrono::steady_clock::now();
 
     vao_ = std::make_unique<GL::VertexArrayObject>();
     vao_->bind();
@@ -147,9 +159,27 @@ void TrailTestSandbox::render(const Camera& camera)
 
     const Matrix4f model = Matrix4f::Identity();
 
-    shader_->use();
-    shader_->set_uniform("model", model);
-    shader_->set_uniform("view_projection", view_projection);
+    TrailShader* shader = basic_shader_.get();
+    if (config.shader == TrailShaderPreset::Energy && energy_shader_)
+        shader = energy_shader_.get();
+
+    shader->use();
+    shader->set_uniform("model", model);
+    shader->set_uniform("view_projection", view_projection);
+
+    if (shader == energy_shader_.get()) {
+        const float elapsed = std::fmod(
+            std::chrono::duration<float>(std::chrono::steady_clock::now() - start_time_).count(),
+            1000.0f
+        );
+        shader->set_uniform("uTime", elapsed);
+        shader->set_uniform("uColorHead", config.color_head);
+        shader->set_uniform("uColorTail", config.color_tail);
+        shader->set_uniform("uSpeed", config.flow_speed);
+        shader->set_uniform("uCorePower", config.core_power);
+        shader->set_uniform("uEdgeSoftness", config.edge_softness);
+        shader->set_uniform("uGlobalAlpha", config.global_alpha);
+    }
 
     vao_->bind();
     indices_->bind();
