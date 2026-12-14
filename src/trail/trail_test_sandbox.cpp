@@ -46,7 +46,7 @@ void TrailTestSandbox::initialize()
     const auto logger = get_logger("Trail Sandbox");
 
     shader_ = std::make_unique<TrailShader>(
-        "resources/shaders/primitive.vert", "resources/shaders/copy-color.frag"
+        "resources/shaders/trail_common.vert", "resources/shaders/trail_basic.frag"
     );
     if (!shader_->load()) {
         logger->error("Failed to load test sandbox shader");
@@ -150,7 +150,6 @@ void TrailTestSandbox::render(const Camera& camera)
     shader_->use();
     shader_->set_uniform("model", model);
     shader_->set_uniform("view_projection", view_projection);
-    shader_->set_uniform("color", Vector3f(0.30f, 0.80f, 1.00f));
 
     vao_->bind();
     indices_->bind();
