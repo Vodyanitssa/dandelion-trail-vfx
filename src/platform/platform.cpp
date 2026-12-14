@@ -13,6 +13,8 @@
 #include "../utils/math.hpp"
 #include "../utils/rendering.hpp"
 #include "../utils/logger.h"
+#include "../scene/camera.h"
+#include "../trail/trail_test_sandbox.h"
 
 using std::make_unique;
 using std::sqrt;
@@ -79,6 +81,9 @@ Platform::Platform()
     set_opengl_properties();
     // Compile shaders used by the preview renderer.
     renderer.compile_shaders();
+    renderer.add_post_render_callback([](const Camera& camera) {
+        trail_test_sandbox().render(camera);
+    });
 }
 
 Platform::~Platform()
@@ -92,6 +97,7 @@ Platform::~Platform()
     controller.shutdown();
     renderer.delete_drawable_resources();
     renderer.delete_shaders();
+    trail_test_sandbox().release();
     logger->info("GLFW shutdown");
     glfwDestroyWindow(window);
     glfwTerminate();

@@ -85,6 +85,7 @@ set(DANDELION_RENDER_SOURCES
 set(DANDELION_TRAIL_SOURCES
     src/trail/trail_shader.cpp
     src/trail/trail_texture.cpp
+    src/trail/trail_test_sandbox.cpp
 )
 set(DANDELION_GEOMETRY_SOURCES
     src/geometry/mesh.cpp
