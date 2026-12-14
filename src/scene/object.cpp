@@ -44,7 +44,12 @@ Object::Object(const string& object_name) :
 
 Matrix4f Object::model() const
 {
-    return Matrix4f::Identity();
+    const Eigen::Matrix3f rotation_matrix = rotation.normalized().toRotationMatrix();
+    const Eigen::Matrix3f scale_matrix    = scaling.asDiagonal();
+    Matrix4f              model           = Matrix4f::Identity();
+    model.block<3, 3>(0, 0)               = rotation_matrix * scale_matrix;
+    model.block<3, 1>(0, 3)               = center;
+    return model;
 }
 
 void Object::update(vector<Object*>& all_objects)
