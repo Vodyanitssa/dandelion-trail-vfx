@@ -29,8 +29,10 @@ TrailTestSandbox::~TrailTestSandbox()
 
 void TrailTestSandbox::release()
 {
+    fire_shader_.reset();
     energy_shader_.reset();
     basic_shader_.reset();
+    noise_texture_.reset();
     indices_.reset();
     lifetimes_.reset();
     uvs_.reset();
@@ -62,6 +64,21 @@ void TrailTestSandbox::initialize()
     if (!energy_shader_->load()) {
         logger->error("Failed to load energy shader, falling back to basic");
         energy_shader_.reset();
+    }
+
+    fire_shader_ = std::make_unique<TrailShader>(
+        "resources/shaders/trail_common.vert", "resources/shaders/trail_fire.frag"
+    );
+    if (!fire_shader_->load()) {
+        logger->error("Failed to load fire shader, falling back to basic");
+        fire_shader_.reset();
+    }
+
+    noise_texture_ = std::make_unique<TrailTexture>();
+    if (!noise_texture_->load("resources/textures/noise_perlin.png", true)) {
+        logger->error("Failed to load noise texture, fire preset disabled");
+        noise_texture_.reset();
+        fire_shader_.reset();
     }
 
     start_time_ = std::chrono::steady_clock::now();
@@ -134,12 +151,12 @@ void TrailTestSandbox::render(const Camera& camera)
     if (!config.show_test_quad)
         return;
 
+    GLStateGuard state_guard;
+
     if (!initialized_)
         initialize();
     if (initialize_failed_)
         return;
-
-    GLStateGuard state_guard;
 
     update_quad_vertices(camera);
 
@@ -162,16 +179,18 @@ void TrailTestSandbox::render(const Camera& camera)
     TrailShader* shader = basic_shader_.get();
     if (config.shader == TrailShaderPreset::Energy && energy_shader_)
         shader = energy_shader_.get();
+    else if (config.shader == TrailShaderPreset::Fire && fire_shader_ && noise_texture_)
+        shader = fire_shader_.get();
 
     shader->use();
     shader->set_uniform("model", model);
     shader->set_uniform("view_projection", view_projection);
 
+    const float elapsed = std::fmod(
+        std::chrono::duration<float>(std::chrono::steady_clock::now() - start_time_).count(), 1000.0f
+    );
+
     if (shader == energy_shader_.get()) {
-        const float elapsed = std::fmod(
-            std::chrono::duration<float>(std::chrono::steady_clock::now() - start_time_).count(),
-            1000.0f
-        );
         shader->set_uniform("uTime", elapsed);
         shader->set_uniform("uColorHead", config.color_head);
         shader->set_uniform("uColorTail", config.color_tail);
@@ -179,6 +198,15 @@ void TrailTestSandbox::render(const Camera& camera)
         shader->set_uniform("uCorePower", config.core_power);
         shader->set_uniform("uEdgeSoftness", config.edge_softness);
         shader->set_uniform("uGlobalAlpha", config.global_alpha);
+    } else if (shader == fire_shader_.get()) {
+        noise_texture_->bind(0);
+        shader->set_uniform("uTime", elapsed);
+        shader->set_uniform("uNoiseTex", 0);
+        shader->set_uniform("uNoiseScale", config.noise_scale);
+        shader->set_uniform("uNoiseStrength", config.noise_strength);
+        shader->set_uniform("uDissolve", config.dissolve);
+        shader->set_uniform("uColorHot", config.burn_color);
+        shader->set_uniform("uColorCool", config.color_head);
     }
 
     vao_->bind();

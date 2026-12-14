@@ -5,6 +5,7 @@
 
 #include "../platform/gl.hpp"
 #include "trail_shader.h"
+#include "trail_texture.h"
 
 struct Camera;
 
@@ -43,6 +44,8 @@ private:
     std::unique_ptr<GL::ElementArrayBuffer<3>> indices_;
     std::unique_ptr<TrailShader>               basic_shader_;
     std::unique_ptr<TrailShader>               energy_shader_;
+    std::unique_ptr<TrailShader>               fire_shader_;
+    std::unique_ptr<TrailTexture>              noise_texture_;
 };
 
 // Process-wide sandbox instance, created lazily on first use.
