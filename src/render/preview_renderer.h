@@ -55,7 +55,7 @@ public:
     void render(Scene& scene, WorkingMode mode, const DebugOptions& debug_options);
 
     /*! \~chinese 注册一个在场景渲染结束后、UI 绘制之前执行的回调。 */
-    using PostRenderCallback = std::function<void(const Camera&)>;
+    using PostRenderCallback = std::function<void(Scene&, const Camera&)>;
     void add_post_render_callback(PostRenderCallback callback);
 
 private:

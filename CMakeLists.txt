@@ -87,6 +87,7 @@ set(DANDELION_TRAIL_SOURCES
     src/trail/trail_texture.cpp
     src/trail/trail_test_sandbox.cpp
     src/trail/particle_trail.cpp
+    src/trail/ribbon_trail.cpp
     src/trail/trail_interaction.cpp
     src/trail/trail_ui.cpp
 )
