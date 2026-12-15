@@ -438,5 +438,31 @@ void RibbonTrail::render(Scene& scene, const Camera& camera)
         GL_TRIANGLES, static_cast<GLsizei>(indices_->data.size()), GL_UNSIGNED_INT,
         static_cast<void*>(0)
     );
+
+    if (config.wireframe && basic_shader_) {
+        draw_sample_points(view_projection);
+    }
+
     vao_->release();
+}
+
+void RibbonTrail::draw_sample_points(const Matrix4f& view_projection)
+{
+    // Debug view: show the trail nodes (sampling points) on top of the mesh
+    // wireframe. GLStateGuard does not save the point size, so save it here.
+    GLfloat previous_point_size = 1.0f;
+    glGetFloatv(GL_POINT_SIZE, &previous_point_size);
+
+    positions_->data.clear();
+    for (const Node& node: nodes_)
+        positions_->append(node.position.x(), node.position.y(), node.position.z());
+    positions_->to_gpu();
+
+    const Matrix4f model = Matrix4f::Identity();
+    basic_shader_->use();
+    basic_shader_->set_uniform("model", model);
+    basic_shader_->set_uniform("view_projection", view_projection);
+    glPointSize(8.0f);
+    glDrawArrays(GL_POINTS, 0, static_cast<GLsizei>(nodes_.size()));
+    glPointSize(previous_point_size);
 }

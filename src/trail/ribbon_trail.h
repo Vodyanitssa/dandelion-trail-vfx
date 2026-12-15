@@ -51,6 +51,7 @@ private:
     void initialize();
     void update(const Scene& scene, float now);
     void build_geometry(const Camera& camera);
+    void draw_sample_points(const Eigen::Matrix4f& view_projection);
 
     bool initialized_       = false;
     bool initialize_failed_ = false;
