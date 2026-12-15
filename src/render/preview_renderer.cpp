@@ -210,7 +210,7 @@ void PreviewRenderer::render(Scene& scene, WorkingMode mode, const DebugOptions&
     glEnable(GL_DEPTH_TEST);
 
     for (const auto& callback: post_render_callbacks) {
-        callback(scene.main_camera);
+        callback(scene, scene.main_camera);
     }
 
     // Primitive shader off
