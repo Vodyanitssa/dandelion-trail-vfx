@@ -42,7 +42,7 @@ struct TrailConfig
 {
     // Global switches and mode selection.
     bool              enabled    = true;
-    TrailMode         mode       = TrailMode::Ribbon;
+    TrailMode         mode       = TrailMode::Both;
     TrailShaderPreset shader     = TrailShaderPreset::Energy;
     TrailBlendMode    blend      = TrailBlendMode::Additive;
     float             time_scale = 1.0f;
@@ -91,7 +91,7 @@ struct TrailConfig
     float             vortex_radius   = 1.0f;
 
     // Debug switches.
-    bool show_test_quad  = true;
+    bool show_test_quad  = false;
     bool wireframe       = false;
     bool dark_background = false;
 };
