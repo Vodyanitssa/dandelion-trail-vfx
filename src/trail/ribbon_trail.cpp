@@ -149,7 +149,11 @@ void RibbonTrail::initialize()
     indices_->to_gpu();
     vao_->release();
 
-    logger->info("Ribbon trail initialized");
+    GLint stencil_bits = 0;
+    glGetFramebufferAttachmentParameteriv(
+        GL_FRAMEBUFFER, GL_STENCIL, GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE, &stencil_bits
+    );
+    logger->info("Ribbon trail initialized (stencil bits: {})", stencil_bits);
 }
 
 void RibbonTrail::update(const Scene& scene, float now)
@@ -435,10 +439,22 @@ void RibbonTrail::render(Scene& scene, const Camera& camera)
         shader->set_uniform("uColorCool", config.color_head);
     }
 
+    if (config.stencil_dedupe) {
+        glStencilMask(0xFF);
+        glClearStencil(0);
+        glClear(GL_STENCIL_BUFFER_BIT);
+        glEnable(GL_STENCIL_TEST);
+        glStencilFunc(GL_EQUAL, 0, 0xFF);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_INCR);
+    }
+
     glDrawElements(
         GL_TRIANGLES, static_cast<GLsizei>(indices_->data.size()), GL_UNSIGNED_INT,
         static_cast<void*>(0)
     );
+
+    if (config.stencil_dedupe)
+        glDisable(GL_STENCIL_TEST);
 
     if (config.wireframe && basic_shader_) {
         draw_sample_points(view_projection);

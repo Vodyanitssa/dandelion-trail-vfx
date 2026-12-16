@@ -709,6 +709,7 @@ void Toolbar::trail_mode(Scene& scene)
     ImGui::SliderFloat("Flow Speed", &config.flow_speed, 0.0f, 5.0f);
     ImGui::ColorEdit3("Head Color", config.color_head.data(), ImGuiColorEditFlags_NoInputs);
     ImGui::ColorEdit3("Tail Color", config.color_tail.data(), ImGuiColorEditFlags_NoInputs);
+    ImGui::Checkbox("Stencil Dedupe", &config.stencil_dedupe);
 
     ImGui::SeparatorText("Particle");
     ImGui::SliderFloat("Particle Lifetime", &config.particle_lifetime, 0.05f, 5.0f);

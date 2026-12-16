@@ -90,6 +90,10 @@ struct TrailConfig
     float             vortex_strength = 0.0f;
     float             vortex_radius   = 1.0f;
 
+    // Ribbon overlap handling: draw only the first layer per pixel so additive
+    // blending does not double-brighten folded or overlapping quads.
+    bool stencil_dedupe = true;
+
     // Debug switches.
     bool show_test_quad  = false;
     bool wireframe       = false;
