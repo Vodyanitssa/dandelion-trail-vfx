@@ -42,10 +42,10 @@ void RibbonTrail::release()
     positions_.reset();
     vao_.reset();
     nodes_.clear();
-    source_object_  = nullptr;
-    bounds_object_  = nullptr;
-    has_source_     = false;
-    initialized_    = false;
+    source_object_     = nullptr;
+    bounds_object_     = nullptr;
+    has_source_        = false;
+    initialized_       = false;
     initialize_failed_ = false;
 }
 
@@ -59,12 +59,12 @@ void RibbonTrail::clear()
 
 bool RibbonTrail::reload_shaders()
 {
-    bool ok = true;
-    bool any = false;
+    bool                                       ok        = true;
+    bool                                       any       = false;
     const std::pair<const char*, TrailShader*> shaders[] = {
-        {"basic", basic_shader_.get()},
+        {"basic",  basic_shader_.get() },
         {"energy", energy_shader_.get()},
-        {"fire", fire_shader_.get()},
+        {"fire",   fire_shader_.get()  },
     };
     for (const auto& [name, shader]: shaders) {
         if (shader == nullptr)
@@ -160,8 +160,8 @@ void RibbonTrail::update(const Scene& scene, float now)
 {
     const TrailConfig& config = trail_config();
     const Object*      src    = scene.selected_object;
-    const bool         active = src != nullptr && config.enabled
-                     && (config.mode == TrailMode::Ribbon || config.mode == TrailMode::Both);
+    const bool active         = src != nullptr && config.enabled
+                             && (config.mode == TrailMode::Ribbon || config.mode == TrailMode::Both);
 
     if (!active) {
         nodes_.clear();
@@ -183,8 +183,8 @@ void RibbonTrail::update(const Scene& scene, float now)
     // Same emitter convention as the particle trail: the visual center of the
     // mesh after the object transform, not the raw translation field.
     if (src != bounds_object_) {
-        bounds_object_     = src;
-        local_bbox_center_ = Vector3f::Zero();
+        bounds_object_        = src;
+        local_bbox_center_    = Vector3f::Zero();
         const auto& positions = src->mesh.positions;
         if (!positions.empty()) {
             Vector3f min = positions.front();
@@ -196,19 +196,17 @@ void RibbonTrail::update(const Scene& scene, float now)
             local_bbox_center_ = 0.5f * (min + max);
         }
     }
-    const Matrix4f  model         = src->model();
-    const Vector3f  target        = (model * local_bbox_center_.homogeneous()).head<3>();
+    const Matrix4f model  = src->model();
+    const Vector3f target = (model * local_bbox_center_.homogeneous()).head<3>();
 
     const int   max_nodes = std::max(2, config.max_segments);
     const float lifetime  = std::max(config.lifetime, 0.01f);
 
     // 1) Lifetime expiration: back is the oldest node.
-    while (!nodes_.empty() && now - nodes_.back().birth > lifetime)
-        nodes_.pop_back();
+    while (!nodes_.empty() && now - nodes_.back().birth > lifetime) nodes_.pop_back();
 
     // 2) Segment budget.
-    while (nodes_.size() > static_cast<std::size_t>(max_nodes))
-        nodes_.pop_back();
+    while (nodes_.size() > static_cast<std::size_t>(max_nodes)) nodes_.pop_back();
 
     if (nodes_.empty()) {
         nodes_.push_front({target, now});
@@ -223,18 +221,15 @@ void RibbonTrail::update(const Scene& scene, float now)
     if (dist >= min_dist) {
         // Fast movement: fill the gap with interpolated nodes spaced at most
         // min_dist apart so the ribbon stays smooth instead of a long chord.
-        const int steps = std::min(
-            max_nodes,
-            std::max(1, static_cast<int>(std::ceil(dist / min_dist)))
-        );
+        const int steps =
+            std::min(max_nodes, std::max(1, static_cast<int>(std::ceil(dist / min_dist))));
         const float t0 = nodes_.front().birth;
         for (int k = 1; k <= steps; ++k) {
             const float a     = static_cast<float>(k) / static_cast<float>(steps);
             const float birth = t0 + a * (now - t0);
             nodes_.push_front({head_pos + delta * a, birth});
         }
-        while (nodes_.size() > static_cast<std::size_t>(max_nodes))
-            nodes_.pop_back();
+        while (nodes_.size() > static_cast<std::size_t>(max_nodes)) nodes_.pop_back();
     } else {
         // Object is (nearly) still: keep the last sample fixed instead of
         // dragging the head node to the live target. Moving the head turns the
@@ -260,17 +255,16 @@ void RibbonTrail::build_geometry(const Camera& camera)
 
     std::vector<float> arc(static_cast<std::size_t>(n), 0.0f);
     for (int i = 1; i < n; ++i)
-        arc[static_cast<std::size_t>(i)] =
-            arc[static_cast<std::size_t>(i - 1)]
-            + (nodes_[static_cast<std::size_t>(i)].position
-               - nodes_[static_cast<std::size_t>(i - 1)].position)
-                  .norm();
+        arc[static_cast<std::size_t>(i)] = arc[static_cast<std::size_t>(i - 1)]
+                                         + (nodes_[static_cast<std::size_t>(i)].position
+                                            - nodes_[static_cast<std::size_t>(i - 1)].position)
+                                               .norm();
 
     const float total = arc.back();
     if (total < 1e-6f)
         return;
 
-    Vector3f prev_side = Vector3f::Zero();
+    Vector3f prev_side     = Vector3f::Zero();
     bool     has_prev_side = false;
 
     for (int i = 0; i < n; ++i) {
@@ -361,9 +355,8 @@ void RibbonTrail::render(Scene& scene, const Camera& camera)
             return;
     }
 
-    const float now = std::chrono::duration<float>(
-        std::chrono::steady_clock::now() - start_time_
-    ).count();
+    const float now =
+        std::chrono::duration<float>(std::chrono::steady_clock::now() - start_time_).count();
 
     update(scene, now);
     if (nodes_.size() < 2)
@@ -396,9 +389,7 @@ void RibbonTrail::render(Scene& scene, const Camera& camera)
     TrailShader* shader = basic_shader_.get();
     if (config.shader == TrailShaderPreset::Energy && energy_shader_) {
         shader = energy_shader_.get();
-    } else if (
-        config.shader == TrailShaderPreset::Fire && fire_shader_ && noise_texture_
-    ) {
+    } else if (config.shader == TrailShaderPreset::Fire && fire_shader_ && noise_texture_) {
         shader = fire_shader_.get();
     } else if (config.shader == TrailShaderPreset::ParticleGlow && energy_shader_) {
         // Ribbons do not use the particle glow texture; use the closest ribbon look.

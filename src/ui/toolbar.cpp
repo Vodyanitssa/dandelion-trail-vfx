@@ -713,7 +713,7 @@ void Toolbar::trail_mode(Scene& scene)
 
     ImGui::SeparatorText("Particle");
     ImGui::SliderFloat("Particle Lifetime", &config.particle_lifetime, 0.05f, 5.0f);
-    ImGui::SliderInt("Max Particles", &config.max_particles, 16, 4096);
+    ImGui::SliderInt("Max Particles", &config.max_particles, 16, 4'096);
     ImGui::SliderFloat("Emission Rate", &config.emission_rate, 0.0f, 400.0f, "%.0f / s");
     ImGui::SliderFloat("Particle Size", &config.particle_size, 0.01f, 0.5f);
     ImGui::SliderFloat("Size End Scale", &config.particle_size_end_scale, 0.0f, 1.0f);
@@ -725,8 +725,7 @@ void Toolbar::trail_mode(Scene& scene)
     ImGui::SeparatorText("Motion");
     int motion_index = static_cast<int>(config.motion);
     if (ImGui::Combo(
-            "Motion Preset", &motion_index,
-            "None\0Gravity\0Vortex\0Orbit\0Wind\0Uniform\0Swing\0"
+            "Motion Preset", &motion_index, "None\0Gravity\0Vortex\0Orbit\0Wind\0Uniform\0Swing\0"
         )) {
         config.motion = static_cast<TrailMotionPreset>(motion_index);
     }

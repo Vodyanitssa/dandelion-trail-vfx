@@ -59,21 +59,21 @@ private:
     std::chrono::steady_clock::time_point start_time_;
 
     std::deque<Node> nodes_;
-    const void*      source_object_   = nullptr;
-    std::size_t      source_id_       = 0;
-    bool             has_source_      = false;
-    const void*      bounds_object_   = nullptr;
+    const void*      source_object_     = nullptr;
+    std::size_t      source_id_         = 0;
+    bool             has_source_        = false;
+    const void*      bounds_object_     = nullptr;
     Eigen::Vector3f  local_bbox_center_ = Eigen::Vector3f::Zero();
 
-    std::unique_ptr<GL::VertexArrayObject>      vao_;
-    std::unique_ptr<GL::ArrayBuffer<float, 3>>  positions_;
-    std::unique_ptr<GL::ArrayBuffer<float, 2>>  uvs_;
-    std::unique_ptr<GL::ArrayBuffer<float, 1>>  lifetimes_;
-    std::unique_ptr<GL::ElementArrayBuffer<3>>  indices_;
-    std::unique_ptr<TrailShader>                basic_shader_;
-    std::unique_ptr<TrailShader>                energy_shader_;
-    std::unique_ptr<TrailShader>                fire_shader_;
-    std::unique_ptr<TrailTexture>               noise_texture_;
+    std::unique_ptr<GL::VertexArrayObject>     vao_;
+    std::unique_ptr<GL::ArrayBuffer<float, 3>> positions_;
+    std::unique_ptr<GL::ArrayBuffer<float, 2>> uvs_;
+    std::unique_ptr<GL::ArrayBuffer<float, 1>> lifetimes_;
+    std::unique_ptr<GL::ElementArrayBuffer<3>> indices_;
+    std::unique_ptr<TrailShader>               basic_shader_;
+    std::unique_ptr<TrailShader>               energy_shader_;
+    std::unique_ptr<TrailShader>               fire_shader_;
+    std::unique_ptr<TrailTexture>              noise_texture_;
 };
 
 // Process-wide ribbon instance, created lazily on first use.

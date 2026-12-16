@@ -55,7 +55,7 @@ Vector3f sample_motion(const TrailConfig& config, const Vector3f& start, float e
     }
     case TrailMotionPreset::Gravity:
     {
-        const float    g      = config.gravity > 0.1f ? config.gravity : 9.8f;
+        const float    g = config.gravity > 0.1f ? config.gravity : 9.8f;
         const Vector3f v0(2.5f, 4.5f, 0.0f);
         const float    period = std::max(2.0f * v0.y() / g, 0.05f);
         float          t      = std::fmod(elapsed, period);
@@ -69,10 +69,7 @@ Vector3f sample_motion(const TrailConfig& config, const Vector3f& start, float e
     {
         const float radius = std::max(config.vortex_radius, 0.5f);
         const float theta  = elapsed * 1.5f;
-        return start
-             + Vector3f(
-                   radius * (std::cos(theta) - 1.0f), 0.0f, radius * std::sin(theta)
-               );
+        return start + Vector3f(radius * (std::cos(theta) - 1.0f), 0.0f, radius * std::sin(theta));
     }
     case TrailMotionPreset::Vortex:
     {
@@ -82,7 +79,7 @@ Vector3f sample_motion(const TrailConfig& config, const Vector3f& start, float e
              + Vector3f(
                    radius * (std::cos(theta) - 1.0f), 0.35f * std::sin(theta * 0.5f),
                    radius * std::sin(theta)
-               );
+             );
     }
     case TrailMotionPreset::Swing:
     {
@@ -90,8 +87,7 @@ Vector3f sample_motion(const TrailConfig& config, const Vector3f& start, float e
         const float     max_angle = pi<float>() / 3.0f;
         const float     theta     = max_angle * std::sin(elapsed * 2.5f);
         const Vector3f  pivot     = start + Vector3f(0.0f, -radius, 0.0f);
-        return pivot
-             + Vector3f(radius * std::sin(theta), radius * std::cos(theta), 0.0f);
+        return pivot + Vector3f(radius * std::sin(theta), radius * std::cos(theta), 0.0f);
     }
     }
     return start;
@@ -129,13 +125,12 @@ void TrailInteraction::process_input(
 
 void TrailInteraction::begin_drag(Scene& scene, float window_width, float window_height)
 {
-    Object*  object = scene.selected_object;
-    Camera&  camera = scene.main_camera;
-    ImGuiIO& io     = ImGui::GetIO();
-    const Ray ray   = generate_ray(
+    Object*   object = scene.selected_object;
+    Camera&   camera = scene.main_camera;
+    ImGuiIO&  io     = ImGui::GetIO();
+    const Ray ray    = generate_ray(
         static_cast<int>(window_width), static_cast<int>(window_height),
-        static_cast<int>(io.MousePos.x), static_cast<int>(io.MousePos.y), camera,
-        camera.far_plane
+        static_cast<int>(io.MousePos.x), static_cast<int>(io.MousePos.y), camera, camera.far_plane
     );
 
     const Vector3f normal = (camera.target - camera.position).normalized();
@@ -167,12 +162,11 @@ void TrailInteraction::update_drag(Scene& scene, float window_width, float windo
         return;
     }
 
-    Camera&  camera = scene.main_camera;
-    ImGuiIO& io     = ImGui::GetIO();
-    const Ray ray   = generate_ray(
+    Camera&   camera = scene.main_camera;
+    ImGuiIO&  io     = ImGui::GetIO();
+    const Ray ray    = generate_ray(
         static_cast<int>(window_width), static_cast<int>(window_height),
-        static_cast<int>(io.MousePos.x), static_cast<int>(io.MousePos.y), camera,
-        camera.far_plane
+        static_cast<int>(io.MousePos.x), static_cast<int>(io.MousePos.y), camera, camera.far_plane
     );
 
     const float denom = ray.direction.dot(drag_plane_normal_);
@@ -204,11 +198,11 @@ void TrailInteraction::update(Scene& scene, WorkingMode mode, float dt)
     const TrailConfig& config = trail_config();
     dt                        = std::clamp(dt, 0.0f, 0.1f) * std::max(0.0f, config.time_scale);
 
-    Object* object = scene.selected_object;
-    const bool should_run =
-        object != nullptr && mode == WorkingMode::LAYOUT && !dragging_ && config.enabled
-        && config.mode != TrailMode::Off && config.motion != TrailMotionPreset::None
-        && object_exists(scene, object);
+    Object*    object     = scene.selected_object;
+    const bool should_run = object != nullptr && mode == WorkingMode::LAYOUT && !dragging_
+                         && config.enabled && config.mode != TrailMode::Off
+                         && config.motion != TrailMotionPreset::None
+                         && object_exists(scene, object);
 
     if (!should_run) {
         motion_object_ = nullptr;

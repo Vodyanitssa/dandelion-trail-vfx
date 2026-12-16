@@ -44,8 +44,8 @@ void TrailTestSandbox::release()
 
 bool TrailTestSandbox::reload_shaders()
 {
-    bool         any = false;
-    bool         ok  = true;
+    bool         any       = false;
+    bool         ok        = true;
     TrailShader* shaders[] = {
         basic_shader_.get(),
         energy_shader_.get(),
@@ -208,7 +208,8 @@ void TrailTestSandbox::render(const Camera& camera)
     shader->set_uniform("view_projection", view_projection);
 
     const float elapsed = std::fmod(
-        std::chrono::duration<float>(std::chrono::steady_clock::now() - start_time_).count(), 1000.0f
+        std::chrono::duration<float>(std::chrono::steady_clock::now() - start_time_).count(),
+        1000.0f
     );
 
     if (shader == energy_shader_.get()) {

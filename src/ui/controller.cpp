@@ -269,8 +269,7 @@ void Controller::select(SelectableType element)
     unselect();
     visit(
         overloaded{
-            []([[maybe_unused]]
-               monostate empty) {},
+            []([[maybe_unused]] monostate empty) {},
             [this](Object* object) { select_object(object); },
             [this](const Halfedge* halfedge) { select_halfedge(halfedge); },
             [this](Vertex* vertex) { select_vertex(vertex); },
@@ -284,26 +283,24 @@ void Controller::select(SelectableType element)
 void Controller::unselect()
 {
     static auto unselect_object           = []([[maybe_unused]]
-                                     Object* object) {};
+                                               Object* object) {};
     static auto clear_highlighted_element = [this]() { scene->highlighted_element.clear(); };
     static auto unselect_halfedge         = [this]([[maybe_unused]]
-                                           const Halfedge* halfedge) {
+                                                   const Halfedge* halfedge) {
         scene->highlighted_halfedge.clear();
     };
     static auto unselect_vertex = []([[maybe_unused]]
                                      Vertex* vertex) { clear_highlighted_element(); };
     static auto unselect_edge   = []([[maybe_unused]]
-                                   Edge* edge) { clear_highlighted_element(); };
+                                     Edge* edge) { clear_highlighted_element(); };
     static auto unselect_face   = []([[maybe_unused]]
-                                   Face* face) { clear_highlighted_element(); };
+                                     Face* face) { clear_highlighted_element(); };
     static auto unselect_light  = []([[maybe_unused]]
-                                    Light* light) { clear_highlighted_element(); };
+                                     Light* light) { clear_highlighted_element(); };
     visit(
         overloaded{
-            []([[maybe_unused]]
-               monostate empty) {},
-            unselect_halfedge, unselect_object, unselect_vertex, unselect_edge, unselect_face,
-            unselect_light
+            []([[maybe_unused]] monostate empty) {}, unselect_halfedge, unselect_object,
+            unselect_vertex, unselect_edge, unselect_face, unselect_light
         },
         scene->selected_element
     );

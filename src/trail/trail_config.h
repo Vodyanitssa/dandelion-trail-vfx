@@ -30,12 +30,12 @@ enum class TrailBlendMode
 enum class TrailMotionPreset
 {
     None,
-    Gravity,  // projectile / parabola with config.gravity
+    Gravity, // projectile / parabola with config.gravity
     Vortex,
     Orbit,
     Wind,
-    Uniform,  // constant-speed straight line (ping-pong along config.wind)
-    Swing     // sword-slash arc
+    Uniform, // constant-speed straight line (ping-pong along config.wind)
+    Swing    // sword-slash arc
 };
 
 struct TrailConfig

@@ -28,11 +28,11 @@ enum class ParticleState
 
 struct Particle
 {
-    Eigen::Vector3f position    = Eigen::Vector3f::Zero();
-    Eigen::Vector3f velocity    = Eigen::Vector3f::Zero();
-    float           age         = 0.0f;
-    float           lifetime    = 1.0f;
-    ParticleState   state       = ParticleState::Dead;
+    Eigen::Vector3f position = Eigen::Vector3f::Zero();
+    Eigen::Vector3f velocity = Eigen::Vector3f::Zero();
+    float           age      = 0.0f;
+    float           lifetime = 1.0f;
+    ParticleState   state    = ParticleState::Dead;
 };
 
 // Particle trail emitter + fixed-capacity object pool + billboard renderer.
@@ -68,8 +68,7 @@ private:
     void initialize();
     void ensure_capacity(std::size_t capacity);
     bool spawn_particle(
-        const Eigen::Vector3f& position, const Eigen::Vector3f& velocity,
-        float lifetime
+        const Eigen::Vector3f& position, const Eigen::Vector3f& velocity, float lifetime
     );
 
     bool initialized_       = false;
@@ -80,29 +79,29 @@ private:
     std::vector<Particle> particles_;
     std::size_t           capacity_ = 0;
 
-    const Object*   emitter_object_  = nullptr;
-    bool            has_last_center_ = false;
-    Eigen::Vector3f last_center_     = Eigen::Vector3f::Zero();
-    Eigen::Vector3f emitter_velocity_= Eigen::Vector3f::Zero();
-    float           emit_accumulator_= 0.0f;
+    const Object*   emitter_object_   = nullptr;
+    bool            has_last_center_  = false;
+    Eigen::Vector3f last_center_      = Eigen::Vector3f::Zero();
+    Eigen::Vector3f emitter_velocity_ = Eigen::Vector3f::Zero();
+    float           emit_accumulator_ = 0.0f;
 
     // Local-space bounds of the selected object, used to emit particles at
     // the trailing side instead of inside the opaque mesh.
-    const Object*   bounds_object_    = nullptr;
+    const Object*   bounds_object_     = nullptr;
     Eigen::Vector3f local_bbox_center_ = Eigen::Vector3f::Zero();
     Eigen::Vector3f local_half_extent_ = Eigen::Vector3f::Zero();
 
-    std::mt19937 rng_{0x5eed1234u};
+    std::mt19937 rng_{0x5e'ed'12'34u};
 
-    std::unique_ptr<GL::VertexArrayObject>      vao_;
-    std::unique_ptr<GL::ArrayBuffer<float, 3>>  positions_;
-    std::unique_ptr<GL::ArrayBuffer<float, 2>>  uvs_;
-    std::unique_ptr<GL::ArrayBuffer<float, 1>>  lifetimes_;
-    std::unique_ptr<GL::ElementArrayBuffer<3>>  indices_;
-    std::unique_ptr<TrailShader>                particle_shader_;
-    std::unique_ptr<TrailShader>                energy_shader_;
-    std::unique_ptr<TrailShader>                basic_shader_;
-    std::unique_ptr<TrailTexture>               glow_texture_;
+    std::unique_ptr<GL::VertexArrayObject>     vao_;
+    std::unique_ptr<GL::ArrayBuffer<float, 3>> positions_;
+    std::unique_ptr<GL::ArrayBuffer<float, 2>> uvs_;
+    std::unique_ptr<GL::ArrayBuffer<float, 1>> lifetimes_;
+    std::unique_ptr<GL::ElementArrayBuffer<3>> indices_;
+    std::unique_ptr<TrailShader>               particle_shader_;
+    std::unique_ptr<TrailShader>               energy_shader_;
+    std::unique_ptr<TrailShader>               basic_shader_;
+    std::unique_ptr<TrailTexture>              glow_texture_;
 };
 
 // Process-wide particle trail instance, created lazily on first use.

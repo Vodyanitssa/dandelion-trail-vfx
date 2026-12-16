@@ -84,13 +84,17 @@ Platform::Platform()
     // Compile shaders used by the preview renderer.
     renderer.compile_shaders();
     // Registration order: particles -> ribbon -> test sandbox.
-    renderer.add_post_render_callback([]([[maybe_unused]] Scene& scene, const Camera& camera) {
+    renderer.add_post_render_callback([]([[maybe_unused]]
+                                         Scene&        scene,
+                                         const Camera& camera) {
         particle_trail().render(camera);
     });
     renderer.add_post_render_callback([](Scene& scene, const Camera& camera) {
         ribbon_trail().render(scene, camera);
     });
-    renderer.add_post_render_callback([]([[maybe_unused]] Scene& scene, const Camera& camera) {
+    renderer.add_post_render_callback([]([[maybe_unused]]
+                                         Scene&        scene,
+                                         const Camera& camera) {
         trail_test_sandbox().render(camera);
     });
 }

@@ -24,21 +24,19 @@ constexpr unsigned int position_location = 0;
 constexpr unsigned int uv_location       = 1;
 constexpr unsigned int life_location     = 2;
 
-constexpr float fade_start_ratio  = 0.6f;
-constexpr float teleport_distance = 1.0f;
-constexpr int   max_bursts_per_frame = 64;
+constexpr float fade_start_ratio         = 0.6f;
+constexpr float teleport_distance        = 1.0f;
+constexpr int   max_bursts_per_frame     = 64;
 constexpr float emitter_velocity_inherit = 0.1f;
 
 // Uniformly distributed direction inside a cone around `axis`.
-Vector3f random_cone_direction(
-    std::mt19937& rng, const Vector3f& axis, float half_angle_radians
-)
+Vector3f random_cone_direction(std::mt19937& rng, const Vector3f& axis, float half_angle_radians)
 {
     std::uniform_real_distribution<float> unit(0.0f, 1.0f);
     const Vector3f a = axis.squaredNorm() > 1e-8f ? axis.normalized() : Vector3f(0.0f, 1.0f, 0.0f);
     const Vector3f helper =
         std::fabs(a.y()) < 0.99f ? Vector3f(0.0f, 1.0f, 0.0f) : Vector3f(1.0f, 0.0f, 0.0f);
-    const Vector3f tangent  = a.cross(helper).normalized();
+    const Vector3f tangent   = a.cross(helper).normalized();
     const Vector3f bitangent = a.cross(tangent);
     const float    angle     = std::clamp(half_angle_radians, 0.0f, pi<float>());
     const float    cos_theta = 1.0f - unit(rng) * (1.0f - std::cos(angle));
@@ -85,8 +83,8 @@ void ParticleTrail::clear()
 
 bool ParticleTrail::reload_shaders()
 {
-    bool         any = false;
-    bool         ok  = true;
+    bool         any       = false;
+    bool         ok        = true;
     TrailShader* shaders[] = {
         particle_shader_.get(),
         energy_shader_.get(),
@@ -241,9 +239,9 @@ void ParticleTrail::update(const Scene& scene, float dt)
     Vector3f emitter_center = Vector3f::Zero();
     if (selected != nullptr) {
         if (selected != bounds_object_) {
-            bounds_object_     = selected;
-            local_bbox_center_ = Vector3f::Zero();
-            local_half_extent_ = Vector3f::Zero();
+            bounds_object_        = selected;
+            local_bbox_center_    = Vector3f::Zero();
+            local_half_extent_    = Vector3f::Zero();
             const auto& positions = selected->mesh.positions;
             if (!positions.empty()) {
                 Vector3f min = positions.front();
@@ -271,15 +269,15 @@ void ParticleTrail::update(const Scene& scene, float dt)
                 emitter_velocity_ = Vector3f::Zero();
                 emit_accumulator_ = 0.0f;
             } else if (distance > 1e-4f) {
-                emitter_velocity_ = delta / dt;
+                emitter_velocity_         = delta / dt;
                 const Vector3f motion_dir = delta.normalized();
                 // Distance from the visual center to the trailing surface of
                 // the object along the motion direction. Using the real mesh
                 // vertices keeps the trail attached to the object silhouette;
                 // very large meshes fall back to the bounding box support.
-                float trailing_extent = 0.0f;
-                const auto& positions = selected->mesh.positions;
-                if (!positions.empty() && positions.size() <= 20000) {
+                float       trailing_extent = 0.0f;
+                const auto& positions       = selected->mesh.positions;
+                if (!positions.empty() && positions.size() <= 20'000) {
                     const Vector3f local_dir = linear.transpose() * motion_dir;
                     float          min_proj  = 0.0f;
                     for (const Vector3f& p: positions) {
@@ -308,7 +306,7 @@ void ParticleTrail::update(const Scene& scene, float dt)
                     if (bursts > 0)
                         emit_accumulator_ -= static_cast<float>(bursts);
 
-                    const float lifetime = std::max(config.particle_lifetime, 0.01f);
+                    const float    lifetime = std::max(config.particle_lifetime, 0.01f);
                     const Vector3f base_dir = emitter_velocity_.squaredNorm() > 1e-6f
                                                 ? -emitter_velocity_.normalized()
                                                 : Vector3f(0.0f, 1.0f, 0.0f);
@@ -320,7 +318,7 @@ void ParticleTrail::update(const Scene& scene, float dt)
                             (static_cast<float>(b) + 0.5f) / static_cast<float>(bursts);
                         const Vector3f spawn_position =
                             last_center_ + delta * fraction - motion_dir * trailing_offset;
-                        Vector3f       spawn_velocity = emitter_velocity_ * emitter_velocity_inherit;
+                        Vector3f spawn_velocity = emitter_velocity_ * emitter_velocity_inherit;
                         if (config.initial_speed > 0.0f) {
                             const Vector3f direction =
                                 random_cone_direction(rng_, base_dir, half_angle);
@@ -343,8 +341,8 @@ void ParticleTrail::update(const Scene& scene, float dt)
     }
 
     // ---- simulate existing particles (Alive -> Fading -> Dead) ----
-    const float    gravity       = config.motion == TrailMotionPreset::Gravity ? config.gravity : 0.0f;
-    const Vector3f wind_accel    = config.wind * config.wind_strength;
+    const float    gravity    = config.motion == TrailMotionPreset::Gravity ? config.gravity : 0.0f;
+    const Vector3f wind_accel = config.wind * config.wind_strength;
     const float    vortex_radius = std::max(config.vortex_radius, 0.05f);
     const Vector3f vortex_center = selected != nullptr ? emitter_center : last_center_;
 
@@ -357,19 +355,19 @@ void ParticleTrail::update(const Scene& scene, float dt)
             particle.state = ParticleState::Dead;
             continue;
         }
-        particle.state =
-            particle.age >= particle.lifetime * fade_start_ratio ? ParticleState::Fading
-                                                                 : ParticleState::Alive;
+        particle.state = particle.age >= particle.lifetime * fade_start_ratio
+                           ? ParticleState::Fading
+                           : ParticleState::Alive;
 
         Vector3f acceleration(0.0f, -gravity, 0.0f);
         acceleration += wind_accel;
 
         if (config.vortex_strength != 0.0f) {
-            Vector3f relative = particle.position - vortex_center;
-            relative.y()      = 0.0f;
+            Vector3f relative  = particle.position - vortex_center;
+            relative.y()       = 0.0f;
             const float radius = relative.norm();
             if (radius > 1e-4f && radius < vortex_radius) {
-                Vector3f tangent(-relative.z(), 0.0f, relative.x());
+                Vector3f    tangent(-relative.z(), 0.0f, relative.x());
                 const float falloff = 1.0f - radius / vortex_radius;
                 acceleration += tangent.normalized() * (config.vortex_strength * falloff);
             }
@@ -486,11 +484,11 @@ void ParticleTrail::render(const Camera& camera)
     );
     const Matrix4f model = Matrix4f::Identity();
 
-    TrailShader* shader = basic_shader_.get();
+    TrailShader* shader              = basic_shader_.get();
     bool         use_particle_shader = false;
     if (particle_shader_ && glow_texture_) {
-        shader               = particle_shader_.get();
-        use_particle_shader  = true;
+        shader              = particle_shader_.get();
+        use_particle_shader = true;
     } else if (energy_shader_) {
         shader = energy_shader_.get();
     }
