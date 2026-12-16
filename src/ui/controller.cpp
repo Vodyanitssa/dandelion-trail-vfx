@@ -20,7 +20,6 @@
 #include "../utils/logger.h"
 #include "../trail/particle_trail.h"
 #include "../trail/trail_interaction.h"
-#include "../trail/trail_ui.h"
 
 using Eigen::Matrix3f;
 using Eigen::Matrix4f;
@@ -247,7 +246,6 @@ void Controller::render(PreviewRenderer& renderer)
 {
     menubar->render(*scene);
     toolbar->render(*scene);
-    trail_particle_ui(*scene);
 
     ImGui::Render();
 

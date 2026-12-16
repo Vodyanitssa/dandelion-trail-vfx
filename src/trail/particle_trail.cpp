@@ -83,6 +83,27 @@ void ParticleTrail::clear()
     bounds_object_    = nullptr;
 }
 
+bool ParticleTrail::reload_shaders()
+{
+    bool         any = false;
+    bool         ok  = true;
+    TrailShader* shaders[] = {
+        particle_shader_.get(),
+        energy_shader_.get(),
+        basic_shader_.get(),
+    };
+    for (TrailShader* shader: shaders) {
+        if (shader == nullptr)
+            continue;
+        any = true;
+        if (!shader->reload()) {
+            get_logger("Particle Trail")->error("Failed to reload shader, keeping previous");
+            ok = false;
+        }
+    }
+    return any && ok;
+}
+
 std::size_t ParticleTrail::active_count() const
 {
     std::size_t count = 0;

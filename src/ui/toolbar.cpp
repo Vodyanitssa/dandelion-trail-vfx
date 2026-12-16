@@ -27,6 +27,10 @@
 #include "../utils/kinetic_state.h"
 #include "../render/render_engine.h"
 #include "../simulation/solver.h"
+#include "../trail/trail_config.h"
+#include "../trail/particle_trail.h"
+#include "../trail/ribbon_trail.h"
+#include "../trail/trail_test_sandbox.h"
 
 namespace fs = std::filesystem;
 using namespace UI;
@@ -76,6 +80,7 @@ void Toolbar::render(Scene& scene)
         model_mode(scene);
         render_mode(scene);
         simulate_mode(scene);
+        trail_mode(scene);
         ImGui::EndTabBar(); // Mode
     }
     ImGui::End(); // End Tools
@@ -667,4 +672,91 @@ void Toolbar::simulate_mode(Scene& scene)
         }
         ImGui::EndTabItem();
     }
+}
+
+void Toolbar::trail_mode(Scene& scene)
+{
+    (void)scene;
+    if (!ImGui::BeginTabItem("Trail")) {
+        return;
+    }
+
+    ImGui::PushID("Trail");
+    TrailConfig& config = trail_config();
+
+    ImGui::SeparatorText("Global");
+    ImGui::Checkbox("Enable", &config.enabled);
+    int mode_index = static_cast<int>(config.mode);
+    if (ImGui::Combo("Mode", &mode_index, "Off\0Ribbon\0Particle\0Both\0")) {
+        config.mode = static_cast<TrailMode>(mode_index);
+    }
+    int shader_index = static_cast<int>(config.shader);
+    if (ImGui::Combo("Shader Preset", &shader_index, "Basic\0Energy\0Fire\0ParticleGlow\0")) {
+        config.shader = static_cast<TrailShaderPreset>(shader_index);
+    }
+    int blend_index = static_cast<int>(config.blend);
+    if (ImGui::Combo("Blend", &blend_index, "Alpha\0Additive\0")) {
+        config.blend = static_cast<TrailBlendMode>(blend_index);
+    }
+    ImGui::SliderFloat("Time Scale", &config.time_scale, 0.0f, 2.0f);
+    ImGui::SliderFloat("Global Alpha", &config.global_alpha, 0.0f, 2.0f);
+
+    ImGui::SeparatorText("Ribbon");
+    ImGui::SliderFloat("Lifetime", &config.lifetime, 0.1f, 5.0f);
+    ImGui::SliderFloat("Width Head", &config.width_head, 0.005f, 1.0f);
+    ImGui::SliderFloat("Width Tail", &config.width_tail, 0.0f, 1.0f);
+    ImGui::SliderInt("Max Segments", &config.max_segments, 4, 256);
+    ImGui::SliderFloat("Flow Speed", &config.flow_speed, 0.0f, 5.0f);
+    ImGui::ColorEdit3("Head Color", config.color_head.data(), ImGuiColorEditFlags_NoInputs);
+    ImGui::ColorEdit3("Tail Color", config.color_tail.data(), ImGuiColorEditFlags_NoInputs);
+
+    ImGui::SeparatorText("Particle");
+    ImGui::SliderFloat("Particle Lifetime", &config.particle_lifetime, 0.05f, 5.0f);
+    ImGui::SliderInt("Max Particles", &config.max_particles, 16, 4096);
+    ImGui::SliderFloat("Emission Rate", &config.emission_rate, 0.0f, 400.0f, "%.0f / s");
+    ImGui::SliderFloat("Particle Size", &config.particle_size, 0.01f, 0.5f);
+    ImGui::SliderFloat("Size End Scale", &config.particle_size_end_scale, 0.0f, 1.0f);
+    ImGui::SliderFloat("Life Power", &config.life_power, 0.5f, 6.0f);
+    ImGui::SliderFloat("Initial Speed", &config.initial_speed, 0.0f, 10.0f);
+    ImGui::SliderFloat("Spread Angle", &config.spread_angle, 0.0f, 180.0f);
+    ImGui::SliderFloat("Drag", &config.drag, 0.0f, 5.0f);
+
+    ImGui::SeparatorText("Motion");
+    int motion_index = static_cast<int>(config.motion);
+    if (ImGui::Combo(
+            "Motion Preset", &motion_index,
+            "None\0Gravity\0Vortex\0Orbit\0Wind\0Uniform\0Swing\0"
+        )) {
+        config.motion = static_cast<TrailMotionPreset>(motion_index);
+    }
+    ImGui::SliderFloat("Gravity", &config.gravity, 0.0f, 30.0f);
+    ImGui::DragFloat3("Wind", config.wind.data(), 0.05f, -1.0f, 1.0f);
+    ImGui::SliderFloat("Wind Strength", &config.wind_strength, 0.0f, 10.0f);
+    ImGui::SliderFloat("Vortex Strength", &config.vortex_strength, 0.0f, 10.0f);
+    ImGui::SliderFloat("Vortex Radius", &config.vortex_radius, 0.05f, 5.0f);
+
+    ImGui::SeparatorText("Shader / Debug");
+    ImGui::SliderFloat("Dissolve", &config.dissolve, 0.0f, 1.0f);
+    ImGui::SliderFloat("Noise Scale", &config.noise_scale, 0.1f, 10.0f);
+    ImGui::SliderFloat("Noise Strength", &config.noise_strength, 0.0f, 1.0f);
+    ImGui::ColorEdit3("Burn Color", config.burn_color.data(), ImGuiColorEditFlags_NoInputs);
+    ImGui::SliderFloat("Core Power", &config.core_power, 0.5f, 8.0f);
+    ImGui::SliderFloat("Edge Softness", &config.edge_softness, 0.0f, 1.0f);
+    ImGui::Checkbox("Test Quad", &config.show_test_quad);
+    ImGui::SameLine();
+    ImGui::Checkbox("Wireframe", &config.wireframe);
+    ImGui::Checkbox("Dark Background", &config.dark_background);
+
+    if (ImGui::Button("Reload Shaders")) {
+        const bool ribbon_ok   = ribbon_trail().reload_shaders();
+        const bool particle_ok = particle_trail().reload_shaders();
+        const bool sandbox_ok  = trail_test_sandbox().reload_shaders();
+        spdlog::info(
+            "Trail shaders reloaded: ribbon={}, particle={}, sandbox={}", ribbon_ok, particle_ok,
+            sandbox_ok
+        );
+    }
+
+    ImGui::PopID();
+    ImGui::EndTabItem();
 }

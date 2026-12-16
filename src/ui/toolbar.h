@@ -71,6 +71,8 @@ private:
     void render_mode(Scene& scene);
     /*! \~chinese 物理模拟模式对应的标签页。 */
     void simulate_mode(Scene& scene);
+    /*! \~chinese 拖尾特效控制页签。 */
+    void trail_mode(Scene& scene);
 
     /*! \~chinese 与 Dandelion 的工作模式一一对应，`render` 方法据此调整渲染行为。 */
     WorkingMode& mode;

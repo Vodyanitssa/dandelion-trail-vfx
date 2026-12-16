@@ -26,6 +26,8 @@ public:
 
     void render(const Camera& camera);
     void release();
+    // Recompile every loaded shader, keeping the old program on failure.
+    bool reload_shaders();
 
 private:
 

@@ -58,6 +58,8 @@ public:
     void clear();
     // Release all OpenGL resources owned by this module.
     void release();
+    // Recompile every loaded shader, keeping the old program on failure.
+    bool reload_shaders();
 
     std::size_t active_count() const;
 

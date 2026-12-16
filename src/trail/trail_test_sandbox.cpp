@@ -42,6 +42,27 @@ void TrailTestSandbox::release()
     initialize_failed_ = false;
 }
 
+bool TrailTestSandbox::reload_shaders()
+{
+    bool         any = false;
+    bool         ok  = true;
+    TrailShader* shaders[] = {
+        basic_shader_.get(),
+        energy_shader_.get(),
+        fire_shader_.get(),
+    };
+    for (TrailShader* shader: shaders) {
+        if (shader == nullptr)
+            continue;
+        any = true;
+        if (!shader->reload()) {
+            get_logger("Trail Sandbox")->error("Failed to reload shader, keeping previous");
+            ok = false;
+        }
+    }
+    return any && ok;
+}
+
 void TrailTestSandbox::initialize()
 {
     initialized_       = true;
