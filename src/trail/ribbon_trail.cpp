@@ -232,11 +232,12 @@ void RibbonTrail::update(const Scene& scene, float now)
         while (nodes_.size() > static_cast<std::size_t>(max_nodes))
             nodes_.pop_back();
     } else {
-        // Object is (nearly) still: keep the head attached and refresh its birth
-        // time so it does not expire while the object waits, and so the next
-        // movement does not count idle time as trail lifetime.
-        nodes_.front().position = target;
-        nodes_.front().birth    = now;
+        // Object is (nearly) still: keep the last sample fixed instead of
+        // dragging the head node to the live target. Moving the head turns the
+        // last segment into a lever that swings around the previous sample and
+        // folds over itself at sharp or reversing angles. Refresh only the birth
+        // time so idle time is not counted against the trail lifetime.
+        nodes_.front().birth = now;
     }
 }
 
