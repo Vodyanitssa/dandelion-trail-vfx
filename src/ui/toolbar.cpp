@@ -713,6 +713,8 @@ void Toolbar::trail_mode(Scene& scene)
     ImGui::ColorEdit3("Mid Color", config.color_mid.data(), ImGuiColorEditFlags_NoInputs);
     ImGui::ColorEdit3("Tail Color", config.color_tail.data(), ImGuiColorEditFlags_NoInputs);
     ImGui::SliderFloat("Breath Speed", &config.breath_speed, 0.0f, 5.0f);
+    ImGui::SliderFloat("Spark Glow", &config.glow_intensity, 0.0f, 3.0f);
+    ImGui::SliderFloat("Stripe Tiling", &config.uv_tiling, 0.0f, 8.0f);
     ImGui::Checkbox("Stencil Dedupe", &config.stencil_dedupe);
 
     ImGui::SeparatorText("Particle");

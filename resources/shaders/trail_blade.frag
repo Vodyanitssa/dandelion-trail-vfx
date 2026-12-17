@@ -12,11 +12,20 @@ uniform float     uCorePower;
 uniform float     uEdgeSoftness;
 uniform float     uGlobalAlpha;
 uniform float     uBreathSpeed;
+uniform float     uGlowIntensity;
+uniform float     uTiling;
 uniform sampler2D uNoiseTex;
 uniform float     uNoiseScale;
 uniform float     uNoiseStrength;
 
 out vec4 fragment_color;
+
+float hash21(vec2 p)
+{
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
 
 void main()
 {
@@ -55,14 +64,29 @@ void main()
     // 边缘叠加冷青辉光。
     color += vec3(0.10, 0.55, 0.85) * rim * 0.25;
 
+    // 扫描条纹：柔和的周期亮带，随时间推移（低对比、较宽）。
+    float scan = pow(0.5 + 0.5 * sin((u * uTiling * 6.0 - uTime * uSpeed) * 6.2831853), 4.0);
+    color += color * scan * 0.2;
+
+    // 火花光点：细网格内稀疏的圆形亮点，随时间闪烁并缓慢流动。
+    vec2  spark_uv   = vec2(u * 48.0 - uTime * 2.5, vUV.y * 18.0);
+    vec2  spark_cell = floor(spark_uv);
+    vec2  spark_frac = fract(spark_uv) - 0.5;
+    float rnd        = hash21(spark_cell);
+    float twinkle    = 0.5 + 0.5 * sin(uTime * 9.0 + rnd * 40.0);
+    float point      = smoothstep(0.5, 0.0, length(spark_frac) * 2.0);
+    float spark      = step(0.93, rnd) * point * twinkle;
+    color += vec3(0.70, 0.95, 1.00) * spark * uGlowIntensity * 0.8 * rim;
+
     // 整体呼吸：亮度与透明度随时间低频脉动。
     float breath = 0.88 + 0.12 * sin(uTime * uBreathSpeed * 6.2831853);
     color *= breath;
 
-    // 透明度：寿命衰减 * 边缘软化 * 核心增强 * 呼吸。
+    // 透明度：寿命衰减 * 边缘软化 * 核心增强 * 呼吸，火花额外提亮透明度。
     float alpha = uGlobalAlpha * vLifeRatio * rim;
     alpha *= mix(0.75, 1.0, core);
     alpha *= breath;
+    alpha += spark * uGlowIntensity * 0.35 * rim;
     alpha  = clamp(alpha, 0.0, 1.0);
 
     fragment_color = vec4(color, alpha);

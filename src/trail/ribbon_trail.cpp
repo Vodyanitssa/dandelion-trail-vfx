@@ -449,6 +449,8 @@ void RibbonTrail::render(Scene& scene, const Camera& camera)
         shader->set_uniform("uEdgeSoftness", config.edge_softness);
         shader->set_uniform("uGlobalAlpha", config.global_alpha);
         shader->set_uniform("uBreathSpeed", config.breath_speed);
+        shader->set_uniform("uGlowIntensity", config.glow_intensity);
+        shader->set_uniform("uTiling", config.uv_tiling);
         if (noise_texture_) {
             noise_texture_->bind(0);
             shader->set_uniform("uNoiseTex", 0);
