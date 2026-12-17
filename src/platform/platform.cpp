@@ -83,14 +83,22 @@ Platform::Platform()
     set_opengl_properties();
     // Compile shaders used by the preview renderer.
     renderer.compile_shaders();
-    // Registration order: particles -> ribbon -> test sandbox.
+    // Draw order after opaque geometry: smoke (alpha) -> fire ribbon (additive)
+    // -> sparks (additive) -> test sandbox. Splitting the particle trail into
+    // smoke and sparks lets the additive fire ribbon sit between them so the
+    // smoke is correctly occluded by the fire instead of dimming it.
     renderer.add_post_render_callback([]([[maybe_unused]]
                                          Scene&        scene,
                                          const Camera& camera) {
-        particle_trail().render(camera);
+        particle_trail().render_smoke(camera);
     });
     renderer.add_post_render_callback([](Scene& scene, const Camera& camera) {
         ribbon_trail().render(scene, camera);
+    });
+    renderer.add_post_render_callback([]([[maybe_unused]]
+                                         Scene&        scene,
+                                         const Camera& camera) {
+        particle_trail().render_sparks(camera);
     });
     renderer.add_post_render_callback([]([[maybe_unused]]
                                          Scene&        scene,

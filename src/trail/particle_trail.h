@@ -32,12 +32,22 @@ struct Particle
     Eigen::Vector3f velocity = Eigen::Vector3f::Zero();
     float           age      = 0.0f;
     float           lifetime = 1.0f;
+    float           rotation = 0.0f; // Current roll angle of the billboard (smoke).
+    float           spin     = 0.0f; // Angular velocity in rad/s (smoke).
     ParticleState   state    = ParticleState::Dead;
 };
 
-// Particle trail emitter + fixed-capacity object pool + billboard renderer.
-// The emitter follows Scene::selected_object; particles keep their own state
-// so the trail remains visible after the object has moved on.
+// Particle trail emitter + fixed-capacity object pools + billboard renderer.
+// The emitter follows Scene::selected_object; particles keep their own state so
+// the trail remains visible after the object has moved on.
+//
+// The trail is split into two independent layers so each can use the blending
+// that matches its look:
+//   * smoke  — alpha blended, grows and fades, drifts up and rotates slowly;
+//   * sparks — additive, small bright points stretched along their velocity.
+// The two layers are drawn by separate entry points (render_smoke /
+// render_sparks) so the draw order can interleave the main fire ribbon between
+// them: opaque -> smoke -> fire + sparks.
 class ParticleTrail
 {
 public:
@@ -50,9 +60,13 @@ public:
     ParticleTrail(ParticleTrail&&)                 = delete;
     ParticleTrail& operator=(ParticleTrail&&)      = delete;
 
-    // Advance emission and particle simulation. Call once per frame.
+    // Advance emission and particle simulation of both layers. Call once/frame.
     void update(const Scene& scene, float dt);
-    // Draw the live particles as camera-facing quads.
+    // Draw the smoke layer (alpha blending).
+    void render_smoke(const Camera& camera);
+    // Draw the spark layer (additive blending, stretched along velocity).
+    void render_sparks(const Camera& camera);
+    // Draw both layers back to back (smoke then sparks). Convenience wrapper.
     void render(const Camera& camera);
     // Drop all particles and reset the emitter state.
     void clear();
@@ -66,8 +80,15 @@ public:
 private:
 
     void initialize();
-    void ensure_capacity(std::size_t capacity);
-    bool spawn_particle(
+
+    void ensure_smoke_capacity(std::size_t capacity);
+    void ensure_spark_capacity(std::size_t capacity);
+
+    bool spawn_smoke(
+        const Eigen::Vector3f& position, const Eigen::Vector3f& velocity, float lifetime,
+        float spin
+    );
+    bool spawn_spark(
         const Eigen::Vector3f& position, const Eigen::Vector3f& velocity, float lifetime
     );
 
@@ -76,14 +97,17 @@ private:
 
     std::chrono::steady_clock::time_point start_time_;
 
-    std::vector<Particle> particles_;
-    std::size_t           capacity_ = 0;
+    std::vector<Particle> particles_;       // Spark layer.
+    std::vector<Particle> smoke_particles_; // Smoke layer.
+    std::size_t           capacity_       = 0; // Spark capacity.
+    std::size_t           smoke_capacity_ = 0; // Smoke capacity.
 
     const Object*   emitter_object_   = nullptr;
     bool            has_last_center_  = false;
     Eigen::Vector3f last_center_      = Eigen::Vector3f::Zero();
     Eigen::Vector3f emitter_velocity_ = Eigen::Vector3f::Zero();
-    float           emit_accumulator_ = 0.0f;
+    float           emit_accumulator_       = 0.0f; // Spark emission accumulator.
+    float           smoke_emit_accumulator_ = 0.0f; // Smoke emission accumulator.
 
     // Local-space bounds of the selected object, used to emit particles at
     // the trailing side instead of inside the opaque mesh.
@@ -98,7 +122,9 @@ private:
     std::unique_ptr<GL::ArrayBuffer<float, 2>> uvs_;
     std::unique_ptr<GL::ArrayBuffer<float, 1>> lifetimes_;
     std::unique_ptr<GL::ElementArrayBuffer<3>> indices_;
-    std::unique_ptr<TrailShader>               particle_shader_;
+    std::unique_ptr<TrailShader>               particle_shader_; // Fallback for sparks.
+    std::unique_ptr<TrailShader>               smoke_shader_;
+    std::unique_ptr<TrailShader>               spark_shader_;
     std::unique_ptr<TrailShader>               energy_shader_;
     std::unique_ptr<TrailShader>               basic_shader_;
     std::unique_ptr<TrailTexture>              glow_texture_;

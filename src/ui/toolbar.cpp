@@ -717,15 +717,33 @@ void Toolbar::trail_mode(Scene& scene)
     ImGui::SliderFloat("Stripe Tiling", &config.uv_tiling, 0.0f, 8.0f);
     ImGui::Checkbox("Stencil Dedupe", &config.stencil_dedupe);
 
-    ImGui::SeparatorText("Particle");
-    ImGui::SliderFloat("Particle Lifetime", &config.particle_lifetime, 0.05f, 5.0f);
+    ImGui::SeparatorText("Sparks (Additive)");
+    ImGui::Checkbox("Enable Sparks", &config.sparks_enabled);
+    ImGui::SliderFloat("Spawn Radius (shared)", &config.spawn_radius, 0.0f, 0.5f);
+    ImGui::SliderFloat("Spark Lifetime", &config.particle_lifetime, 0.05f, 5.0f);
     ImGui::SliderInt("Max Particles", &config.max_particles, 16, 4'096);
-    ImGui::SliderFloat("Emission Rate", &config.emission_rate, 0.0f, 400.0f, "%.0f / s");
-    ImGui::SliderFloat("Particle Size", &config.particle_size, 0.01f, 0.5f);
+    ImGui::SliderFloat("Spark Emission Rate", &config.emission_rate, 0.0f, 400.0f, "%.0f / s");
+    ImGui::SliderFloat("Spark Size", &config.particle_size, 0.01f, 0.5f);
     ImGui::SliderFloat("Size End Scale", &config.particle_size_end_scale, 0.0f, 1.0f);
-    ImGui::SliderFloat("Life Power", &config.life_power, 0.5f, 6.0f);
+    ImGui::SliderFloat("Spark Stretch", &config.spark_stretch, 0.0f, 0.5f);
     ImGui::SliderFloat("Initial Speed", &config.initial_speed, 0.0f, 10.0f);
     ImGui::SliderFloat("Spread Angle", &config.spread_angle, 0.0f, 180.0f);
+    ImGui::ColorEdit3("Spark Start", config.spark_color_start.data(), ImGuiColorEditFlags_NoInputs);
+    ImGui::ColorEdit3("Spark End", config.spark_color_end.data(), ImGuiColorEditFlags_NoInputs);
+
+    ImGui::SeparatorText("Smoke (Alpha)");
+    ImGui::Checkbox("Enable Smoke", &config.smoke_enabled);
+    ImGui::SliderFloat("Smoke Lifetime", &config.smoke_lifetime, 0.1f, 6.0f);
+    ImGui::SliderFloat("Smoke Rate", &config.smoke_emission_rate, 0.0f, 200.0f, "%.0f / s");
+    ImGui::SliderFloat("Smoke Size Start", &config.smoke_size_start, 0.01f, 1.0f);
+    ImGui::SliderFloat("Smoke Size End", &config.smoke_size_end, 0.01f, 2.0f);
+    ImGui::SliderFloat("Smoke Rise", &config.smoke_rise, 0.0f, 5.0f);
+    ImGui::SliderFloat("Smoke Drag", &config.smoke_drag, 0.0f, 5.0f);
+    ImGui::SliderFloat("Smoke Spin", &config.smoke_spin, 0.0f, 5.0f);
+    ImGui::ColorEdit3("Smoke Start", config.smoke_color_start.data(), ImGuiColorEditFlags_NoInputs);
+    ImGui::ColorEdit3("Smoke End", config.smoke_color_end.data(), ImGuiColorEditFlags_NoInputs);
+
+    ImGui::SliderFloat("Life Power", &config.life_power, 0.5f, 6.0f);
     ImGui::SliderFloat("Drag", &config.drag, 0.0f, 5.0f);
 
     ImGui::SeparatorText("Motion");

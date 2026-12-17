@@ -93,6 +93,34 @@ struct TrailConfig
     float             vortex_strength = 0.0f;
     float             vortex_radius   = 1.0f;
 
+    // Particle layering: smoke and sparks are emitted and drawn as two
+    // independent layers, each with its own blending so both read correctly.
+    bool smoke_enabled  = true;
+    bool sparks_enabled = true;
+
+    // Shared lateral spawn radius for both layers: scatters spawn points across
+    // the trail cross-section so particles fill a volume instead of a thin line.
+    float spawn_radius = 0.10f;
+
+    // Smoke layer: alpha blended so it keeps a sense of volume and occludes the
+    // background. Puffs grow and fade over their life, drift upward, slow down
+    // through drag and rotate slowly. Dark grey body cooling to ember red.
+    // The existing emission/physics fields above drive the spark layer.
+    float smoke_emission_rate             = 30.0f;
+    float smoke_lifetime                  = 1.8f;
+    float smoke_size_start                = 0.15f;
+    float smoke_size_end                  = 0.60f;
+    float smoke_rise                      = 0.90f;
+    float smoke_drag                      = 1.50f;
+    float smoke_spin                      = 0.60f;
+    Eigen::Vector3f smoke_color_start{0.16f, 0.15f, 0.14f};
+    Eigen::Vector3f smoke_color_end{0.28f, 0.10f, 0.06f};
+
+    // Spark layer: additive, small bright points stretched along their velocity.
+    float           spark_stretch = 0.08f;
+    Eigen::Vector3f spark_color_start{1.00f, 0.85f, 0.35f};
+    Eigen::Vector3f spark_color_end{0.90f, 0.25f, 0.05f};
+
     // Ribbon overlap handling: draw only the first layer per pixel so additive
     // blending does not double-brighten folded or overlapping quads.
     bool stencil_dedupe = true;
