@@ -691,7 +691,9 @@ void Toolbar::trail_mode(Scene& scene)
         config.mode = static_cast<TrailMode>(mode_index);
     }
     int shader_index = static_cast<int>(config.shader);
-    if (ImGui::Combo("Shader Preset", &shader_index, "Basic\0Energy\0Fire\0ParticleGlow\0")) {
+    if (ImGui::Combo(
+            "Shader Preset", &shader_index, "Basic\0Energy\0Fire\0ParticleGlow\0Blade\0"
+        )) {
         config.shader = static_cast<TrailShaderPreset>(shader_index);
     }
     int blend_index = static_cast<int>(config.blend);

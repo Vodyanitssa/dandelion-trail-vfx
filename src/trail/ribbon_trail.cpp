@@ -34,6 +34,7 @@ void RibbonTrail::release()
 {
     fire_shader_.reset();
     energy_shader_.reset();
+    blade_shader_.reset();
     basic_shader_.reset();
     noise_texture_.reset();
     indices_.reset();
@@ -108,6 +109,14 @@ void RibbonTrail::initialize()
     if (!fire_shader_->load()) {
         logger->error("Failed to load ribbon fire shader, falling back");
         fire_shader_.reset();
+    }
+
+    blade_shader_ = std::make_unique<TrailShader>(
+        "resources/shaders/trail_common.vert", "resources/shaders/trail_blade.frag"
+    );
+    if (!blade_shader_->load()) {
+        logger->error("Failed to load ribbon blade shader, falling back");
+        blade_shader_.reset();
     }
 
     noise_texture_ = std::make_unique<TrailTexture>();
@@ -394,6 +403,8 @@ void RibbonTrail::render(Scene& scene, const Camera& camera)
     } else if (config.shader == TrailShaderPreset::ParticleGlow && energy_shader_) {
         // Ribbons do not use the particle glow texture; use the closest ribbon look.
         shader = energy_shader_.get();
+    } else if (config.shader == TrailShaderPreset::Blade && blade_shader_) {
+        shader = blade_shader_.get();
     }
 
     if (shader == nullptr) {
@@ -428,6 +439,14 @@ void RibbonTrail::render(Scene& scene, const Camera& camera)
         shader->set_uniform("uDissolve", config.dissolve);
         shader->set_uniform("uColorHot", config.burn_color);
         shader->set_uniform("uColorCool", config.color_head);
+    } else if (shader == blade_shader_.get()) {
+        shader->set_uniform("uTime", elapsed);
+        shader->set_uniform("uColorHead", config.color_head);
+        shader->set_uniform("uColorTail", config.color_tail);
+        shader->set_uniform("uSpeed", config.flow_speed);
+        shader->set_uniform("uCorePower", config.core_power);
+        shader->set_uniform("uEdgeSoftness", config.edge_softness);
+        shader->set_uniform("uGlobalAlpha", config.global_alpha);
     }
 
     if (config.stencil_dedupe) {

@@ -73,6 +73,7 @@ private:
     std::unique_ptr<TrailShader>               basic_shader_;
     std::unique_ptr<TrailShader>               energy_shader_;
     std::unique_ptr<TrailShader>               fire_shader_;
+    std::unique_ptr<TrailShader>               blade_shader_;
     std::unique_ptr<TrailTexture>              noise_texture_;
 };
 

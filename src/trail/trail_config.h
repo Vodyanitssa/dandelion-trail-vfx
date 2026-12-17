@@ -18,7 +18,8 @@ enum class TrailShaderPreset
     Basic,
     Energy,
     Fire,
-    ParticleGlow
+    ParticleGlow,
+    Blade
 };
 
 enum class TrailBlendMode
