@@ -442,11 +442,13 @@ void RibbonTrail::render(Scene& scene, const Camera& camera)
     } else if (shader == blade_shader_.get()) {
         shader->set_uniform("uTime", elapsed);
         shader->set_uniform("uColorHead", config.color_head);
+        shader->set_uniform("uColorMid", config.color_mid);
         shader->set_uniform("uColorTail", config.color_tail);
         shader->set_uniform("uSpeed", config.flow_speed);
         shader->set_uniform("uCorePower", config.core_power);
         shader->set_uniform("uEdgeSoftness", config.edge_softness);
         shader->set_uniform("uGlobalAlpha", config.global_alpha);
+        shader->set_uniform("uBreathSpeed", config.breath_speed);
         if (noise_texture_) {
             noise_texture_->bind(0);
             shader->set_uniform("uNoiseTex", 0);

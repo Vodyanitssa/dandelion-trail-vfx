@@ -5,11 +5,13 @@ in float vLifeRatio;
 
 uniform float     uTime;
 uniform vec3      uColorHead;
+uniform vec3      uColorMid;
 uniform vec3      uColorTail;
 uniform float     uSpeed;
 uniform float     uCorePower;
 uniform float     uEdgeSoftness;
 uniform float     uGlobalAlpha;
+uniform float     uBreathSpeed;
 uniform sampler2D uNoiseTex;
 uniform float     uNoiseScale;
 uniform float     uNoiseStrength;
@@ -37,8 +39,10 @@ void main()
     float turb     = texture(uNoiseTex, noise_uv).r;
     float turb_mod = mix(0.6, 1.4, turb);
 
-    // 基础色带：头部颜色到尾部颜色。
-    vec3 color = mix(uColorHead, uColorTail, vUV.x);
+    // 三段色带：头 -> 中 -> 尾，比双色过渡更丰富。
+    float u     = vUV.x;
+    vec3  color = (u < 0.5) ? mix(uColorHead, uColorMid, u * 2.0)
+                            : mix(uColorMid, uColorTail, (u - 0.5) * 2.0);
 
     // 核心叠加冷白高光，让中轴更亮更锐。
     vec3 core_color = vec3(0.85, 0.97, 1.0);
@@ -51,9 +55,14 @@ void main()
     // 边缘叠加冷青辉光。
     color += vec3(0.10, 0.55, 0.85) * rim * 0.25;
 
-    // 透明度：寿命衰减 * 边缘软化 * 核心增强。
+    // 整体呼吸：亮度与透明度随时间低频脉动。
+    float breath = 0.88 + 0.12 * sin(uTime * uBreathSpeed * 6.2831853);
+    color *= breath;
+
+    // 透明度：寿命衰减 * 边缘软化 * 核心增强 * 呼吸。
     float alpha = uGlobalAlpha * vLifeRatio * rim;
     alpha *= mix(0.75, 1.0, core);
+    alpha *= breath;
     alpha  = clamp(alpha, 0.0, 1.0);
 
     fragment_color = vec4(color, alpha);

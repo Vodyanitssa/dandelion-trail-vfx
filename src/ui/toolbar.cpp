@@ -710,7 +710,9 @@ void Toolbar::trail_mode(Scene& scene)
     ImGui::SliderInt("Max Segments", &config.max_segments, 4, 256);
     ImGui::SliderFloat("Flow Speed", &config.flow_speed, 0.0f, 5.0f);
     ImGui::ColorEdit3("Head Color", config.color_head.data(), ImGuiColorEditFlags_NoInputs);
+    ImGui::ColorEdit3("Mid Color", config.color_mid.data(), ImGuiColorEditFlags_NoInputs);
     ImGui::ColorEdit3("Tail Color", config.color_tail.data(), ImGuiColorEditFlags_NoInputs);
+    ImGui::SliderFloat("Breath Speed", &config.breath_speed, 0.0f, 5.0f);
     ImGui::Checkbox("Stencil Dedupe", &config.stencil_dedupe);
 
     ImGui::SeparatorText("Particle");

@@ -63,6 +63,7 @@ struct TrailConfig
 
     // Head/start color and tail/end color. Shared by ribbon and particles.
     Eigen::Vector3f color_head{0.30f, 0.80f, 1.00f};
+    Eigen::Vector3f color_mid{0.55f, 0.95f, 1.00f};
     Eigen::Vector3f color_tail{0.10f, 0.15f, 0.60f};
     Eigen::Vector3f burn_color{1.00f, 0.55f, 0.15f};
 
@@ -76,6 +77,7 @@ struct TrailConfig
     // Appearance.
     float glow_intensity = 1.0f;
     float global_alpha   = 1.0f;
+    float breath_speed   = 1.0f;
     float life_power     = 2.0f;
     float core_power     = 3.0f;
     float edge_softness  = 0.35f;
