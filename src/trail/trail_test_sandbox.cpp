@@ -228,7 +228,13 @@ void TrailTestSandbox::render(const Camera& camera)
         shader->set_uniform("uNoiseStrength", config.noise_strength);
         shader->set_uniform("uDissolve", config.dissolve);
         shader->set_uniform("uColorHot", config.burn_color);
-        shader->set_uniform("uColorCool", config.color_head);
+        shader->set_uniform("uFlowSpeed", config.flow_speed);
+        shader->set_uniform("uTiling", config.uv_tiling);
+        shader->set_uniform("uCorePower", config.core_power);
+        shader->set_uniform("uEdgeSoftness", config.edge_softness);
+        shader->set_uniform("uGlowIntensity", config.glow_intensity);
+        shader->set_uniform("uGlobalAlpha", config.global_alpha);
+        shader->set_uniform("uLifePower", config.life_power);
     }
 
     vao_->bind();

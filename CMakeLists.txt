@@ -141,3 +141,10 @@ set(current_target ${PROJECT_NAME})
 include(${CMAKE_CURRENT_SOURCE_DIR}/CompilerFlags.cmake)
 
 file(COPY ${PROJECT_SOURCE_DIR}/resources DESTINATION ${PROJECT_BINARY_DIR})
+
+# 每次构建都把 resources 同步到输出目录，避免只改源目录而运行时仍加载旧 shader/纹理。
+add_custom_target(copy_resources ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${PROJECT_SOURCE_DIR}/resources ${PROJECT_BINARY_DIR}/resources
+)
+add_dependencies(${PROJECT_NAME} copy_resources)
