@@ -447,6 +447,14 @@ void RibbonTrail::render(Scene& scene, const Camera& camera)
         shader->set_uniform("uCorePower", config.core_power);
         shader->set_uniform("uEdgeSoftness", config.edge_softness);
         shader->set_uniform("uGlobalAlpha", config.global_alpha);
+        if (noise_texture_) {
+            noise_texture_->bind(0);
+            shader->set_uniform("uNoiseTex", 0);
+            shader->set_uniform("uNoiseScale", config.noise_scale);
+            shader->set_uniform("uNoiseStrength", config.noise_strength);
+        } else {
+            shader->set_uniform("uNoiseStrength", 0.0f);
+        }
     }
 
     if (config.stencil_dedupe) {

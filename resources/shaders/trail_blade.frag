@@ -3,13 +3,16 @@
 in vec2 vUV;
 in float vLifeRatio;
 
-uniform float uTime;
-uniform vec3  uColorHead;
-uniform vec3  uColorTail;
-uniform float uSpeed;
-uniform float uCorePower;
-uniform float uEdgeSoftness;
-uniform float uGlobalAlpha;
+uniform float     uTime;
+uniform vec3      uColorHead;
+uniform vec3      uColorTail;
+uniform float     uSpeed;
+uniform float     uCorePower;
+uniform float     uEdgeSoftness;
+uniform float     uGlobalAlpha;
+uniform sampler2D uNoiseTex;
+uniform float     uNoiseScale;
+uniform float     uNoiseStrength;
 
 out vec4 fragment_color;
 
@@ -29,6 +32,11 @@ void main()
     float flow  = fract(vUV.x - uTime * uSpeed);
     float pulse = 1.0 - abs(2.0 * flow - 1.0);
 
+    // 内部湍流：噪声沿长度方向流动，让能量体内部明暗翻涌。
+    vec2  noise_uv = vec2(vUV.x * uNoiseScale - uTime * 0.15, vUV.y * uNoiseScale);
+    float turb     = texture(uNoiseTex, noise_uv).r;
+    float turb_mod = mix(0.6, 1.4, turb);
+
     // 基础色带：头部颜色到尾部颜色。
     vec3 color = mix(uColorHead, uColorTail, vUV.x);
 
@@ -38,6 +46,8 @@ void main()
 
     // 流动让整体亮度轻微起伏，模拟能量推进。
     color *= mix(0.75, 1.15, pulse);
+    // 湍流主要作用于条带内部，避免边缘噪声过硬。
+    color *= mix(1.0, turb_mod, clamp(uNoiseStrength * rim, 0.0, 1.0));
     // 边缘叠加冷青辉光。
     color += vec3(0.10, 0.55, 0.85) * rim * 0.25;
 
