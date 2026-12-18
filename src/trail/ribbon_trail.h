@@ -44,13 +44,14 @@ private:
 
     struct Node
     {
-        Eigen::Vector3f position = Eigen::Vector3f::Zero();
-        float           birth    = 0.0f;
+        Eigen::Vector3f position   = Eigen::Vector3f::Zero();
+        float           birth      = 0.0f;
+        float           arc_offset = 0.0f;
     };
 
     void initialize();
     void update(const Scene& scene, float now);
-    void build_geometry(const Camera& camera);
+    void build_geometry(const Camera& camera, float now);
     void draw_sample_points(const Eigen::Matrix4f& view_projection);
 
     bool initialized_       = false;
@@ -59,6 +60,8 @@ private:
     std::chrono::steady_clock::time_point start_time_;
 
     std::deque<Node> nodes_;
+    float            cumulative_arc_    = 0.0f;
+    float            last_trail_length_ = 0.0f;
     const void*      source_object_     = nullptr;
     std::size_t      source_id_         = 0;
     bool             has_source_        = false;
@@ -74,6 +77,7 @@ private:
     std::unique_ptr<TrailShader>               energy_shader_;
     std::unique_ptr<TrailShader>               fire_shader_;
     std::unique_ptr<TrailShader>               blade_shader_;
+    std::unique_ptr<TrailShader>               silk_shader_;
     std::unique_ptr<TrailTexture>              noise_texture_;
 };
 

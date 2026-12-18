@@ -34,6 +34,7 @@ void RibbonTrail::release()
 {
     fire_shader_.reset();
     energy_shader_.reset();
+    silk_shader_.reset();
     blade_shader_.reset();
     basic_shader_.reset();
     noise_texture_.reset();
@@ -43,6 +44,8 @@ void RibbonTrail::release()
     positions_.reset();
     vao_.reset();
     nodes_.clear();
+    cumulative_arc_    = 0.0f;
+    last_trail_length_ = 0.0f;
     source_object_     = nullptr;
     bounds_object_     = nullptr;
     has_source_        = false;
@@ -53,9 +56,11 @@ void RibbonTrail::release()
 void RibbonTrail::clear()
 {
     nodes_.clear();
-    source_object_ = nullptr;
-    has_source_    = false;
-    bounds_object_ = nullptr;
+    cumulative_arc_    = 0.0f;
+    last_trail_length_ = 0.0f;
+    source_object_     = nullptr;
+    has_source_        = false;
+    bounds_object_     = nullptr;
 }
 
 bool RibbonTrail::reload_shaders()
@@ -66,6 +71,8 @@ bool RibbonTrail::reload_shaders()
         {"basic",  basic_shader_.get() },
         {"energy", energy_shader_.get()},
         {"fire",   fire_shader_.get()  },
+        {"blade",  blade_shader_.get() },
+        {"silk",   silk_shader_.get()  },
     };
     for (const auto& [name, shader]: shaders) {
         if (shader == nullptr)
@@ -119,9 +126,17 @@ void RibbonTrail::initialize()
         blade_shader_.reset();
     }
 
+    silk_shader_ = std::make_unique<TrailShader>(
+        "resources/shaders/trail_common.vert", "resources/shaders/trail_silk.frag"
+    );
+    if (!silk_shader_->load()) {
+        logger->error("Failed to load ribbon silk shader, falling back");
+        silk_shader_.reset();
+    }
+
     noise_texture_ = std::make_unique<TrailTexture>();
     if (!noise_texture_->load("resources/textures/noise_perlin.png", true)) {
-        logger->error("Failed to load noise texture, fire preset disabled for ribbon");
+        logger->error("Failed to load noise texture, fire/silk presets disabled for ribbon");
         noise_texture_.reset();
         fire_shader_.reset();
     }
@@ -184,9 +199,10 @@ void RibbonTrail::update(const Scene& scene, float now)
     // two unrelated positions.
     if (!has_source_ || src != source_object_ || src->id != source_id_) {
         nodes_.clear();
-        source_object_ = src;
-        source_id_     = src->id;
-        has_source_    = true;
+        cumulative_arc_ = 0.0f;
+        source_object_  = src;
+        source_id_      = src->id;
+        has_source_     = true;
     }
 
     // Same emitter convention as the particle trail: the visual center of the
@@ -218,11 +234,12 @@ void RibbonTrail::update(const Scene& scene, float now)
     while (nodes_.size() > static_cast<std::size_t>(max_nodes)) nodes_.pop_back();
 
     if (nodes_.empty()) {
-        nodes_.push_front({target, now});
+        cumulative_arc_ = 0.0f;
+        nodes_.push_front({target, now, 0.0f});
         return;
     }
 
-    const float    min_dist = std::max(0.01f, std::max(config.width_head, 0.0f) * 0.15f);
+    const float    min_dist = std::max(0.01f, std::max(config.width_head, 0.0f) * 0.12f);
     const Vector3f head_pos = nodes_.front().position;
     const Vector3f delta    = target - head_pos;
     const float    dist     = delta.norm();
@@ -232,35 +249,32 @@ void RibbonTrail::update(const Scene& scene, float now)
         // min_dist apart so the ribbon stays smooth instead of a long chord.
         const int steps =
             std::min(max_nodes, std::max(1, static_cast<int>(std::ceil(dist / min_dist))));
-        const float t0 = nodes_.front().birth;
+        const float t0       = nodes_.front().birth;
+        const float arc_base = cumulative_arc_;
         for (int k = 1; k <= steps; ++k) {
             const float a     = static_cast<float>(k) / static_cast<float>(steps);
             const float birth = t0 + a * (now - t0);
-            nodes_.push_front({head_pos + delta * a, birth});
+            nodes_.push_front({head_pos + delta * a, birth, arc_base + dist * a});
         }
+        cumulative_arc_ = arc_base + dist;
         while (nodes_.size() > static_cast<std::size_t>(max_nodes)) nodes_.pop_back();
-    } else {
-        // Object is (nearly) still: keep the last sample fixed instead of
-        // dragging the head node to the live target. Moving the head turns the
-        // last segment into a lever that swings around the previous sample and
-        // folds over itself at sharp or reversing angles. Refresh only the birth
-        // time so idle time is not counted against the trail lifetime.
-        nodes_.front().birth = now;
     }
 }
 
-void RibbonTrail::build_geometry(const Camera& camera)
+void RibbonTrail::build_geometry(const Camera& camera, float now)
 {
     positions_->data.clear();
     uvs_->data.clear();
     lifetimes_->data.clear();
     indices_->data.clear();
+    last_trail_length_ = 0.0f;
 
     const int n = static_cast<int>(nodes_.size());
     if (n < 2)
         return;
 
-    const TrailConfig& config = trail_config();
+    const TrailConfig& config   = trail_config();
+    const float        lifetime = std::max(config.lifetime, 0.01f);
 
     std::vector<float> arc(static_cast<std::size_t>(n), 0.0f);
     for (int i = 1; i < n; ++i)
@@ -272,6 +286,7 @@ void RibbonTrail::build_geometry(const Camera& camera)
     const float total = arc.back();
     if (total < 1e-6f)
         return;
+    last_trail_length_ = total;
 
     Vector3f prev_side     = Vector3f::Zero();
     bool     has_prev_side = false;
@@ -325,10 +340,16 @@ void RibbonTrail::build_geometry(const Camera& camera)
             side = Vector3f::Zero();
         }
 
-        const float u    = arc[static_cast<std::size_t>(i)] / total;
-        const float life = 1.0f - u;
+        const float u         = arc[static_cast<std::size_t>(i)] / total;
+        const float time_life = std::clamp(
+            1.0f - (now - nodes_[static_cast<std::size_t>(i)].birth) / lifetime, 0.0f, 1.0f
+        );
+        const float life = std::min(time_life, 1.0f - u);
+        // For Silk, keep the mid-section gracefully broad and airy before tapering.
+        const float taper =
+            (config.shader == TrailShaderPreset::Silk) ? std::pow(u, 1.45f) : u;
         const float width =
-            std::max(0.0f, config.width_head + (config.width_tail - config.width_head) * u);
+            std::max(0.0f, config.width_head + (config.width_tail - config.width_head) * taper);
         const float half_w = 0.5f * width;
 
         const Vector3f left  = p - side * half_w;
@@ -373,7 +394,7 @@ void RibbonTrail::render(Scene& scene, const Camera& camera)
 
     GLStateGuard state_guard;
 
-    build_geometry(camera);
+    build_geometry(camera, now);
     if (indices_->data.empty())
         return;
 
@@ -387,6 +408,8 @@ void RibbonTrail::render(Scene& scene, const Camera& camera)
     glEnable(GL_BLEND);
     if (config.blend == TrailBlendMode::Additive)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    else if (config.blend == TrailBlendMode::Premultiplied)
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     else
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
@@ -405,6 +428,8 @@ void RibbonTrail::render(Scene& scene, const Camera& camera)
         shader = energy_shader_.get();
     } else if (config.shader == TrailShaderPreset::Blade && blade_shader_) {
         shader = blade_shader_.get();
+    } else if (config.shader == TrailShaderPreset::Silk && silk_shader_) {
+        shader = silk_shader_.get();
     }
 
     if (shader == nullptr) {
@@ -457,6 +482,34 @@ void RibbonTrail::render(Scene& scene, const Camera& camera)
         shader->set_uniform("uBreathSpeed", config.breath_speed);
         shader->set_uniform("uGlowIntensity", config.glow_intensity);
         shader->set_uniform("uTiling", config.uv_tiling);
+        if (noise_texture_) {
+            noise_texture_->bind(0);
+            shader->set_uniform("uNoiseTex", 0);
+            shader->set_uniform("uNoiseScale", config.noise_scale);
+            shader->set_uniform("uNoiseStrength", config.noise_strength);
+        } else {
+            shader->set_uniform("uNoiseStrength", 0.0f);
+        }
+    } else if (shader == silk_shader_.get()) {
+        shader->set_uniform("uTime", elapsed);
+        shader->set_uniform("uColorHead", config.color_head);
+        shader->set_uniform("uColorMid", config.color_mid);
+        shader->set_uniform("uColorTail", config.color_tail);
+        shader->set_uniform("uSpeed", config.flow_speed);
+        shader->set_uniform("uCorePower", config.core_power);
+        shader->set_uniform("uEdgeSoftness", config.edge_softness);
+        shader->set_uniform("uGlobalAlpha", config.global_alpha);
+        shader->set_uniform("uBreathSpeed", config.breath_speed);
+        shader->set_uniform("uGlowIntensity", config.glow_intensity);
+        shader->set_uniform("uTiling", config.uv_tiling);
+        shader->set_uniform("uStrands", config.silk_strands);
+        shader->set_uniform("uWave", config.silk_wave);
+        shader->set_uniform("uTrailLength", last_trail_length_);
+        shader->set_uniform("uArcHead", nodes_.front().arc_offset);
+        shader->set_uniform("uRibbonWidth", std::max(config.width_head, 0.05f));
+        shader->set_uniform(
+            "uPremultiplied", config.blend == TrailBlendMode::Premultiplied ? 1 : 0
+        );
         if (noise_texture_) {
             noise_texture_->bind(0);
             shader->set_uniform("uNoiseTex", 0);

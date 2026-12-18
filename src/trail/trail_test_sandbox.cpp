@@ -30,6 +30,7 @@ TrailTestSandbox::~TrailTestSandbox()
 void TrailTestSandbox::release()
 {
     fire_shader_.reset();
+    silk_shader_.reset();
     energy_shader_.reset();
     basic_shader_.reset();
     noise_texture_.reset();
@@ -50,6 +51,7 @@ bool TrailTestSandbox::reload_shaders()
         basic_shader_.get(),
         energy_shader_.get(),
         fire_shader_.get(),
+        silk_shader_.get(),
     };
     for (TrailShader* shader: shaders) {
         if (shader == nullptr)
@@ -93,6 +95,14 @@ void TrailTestSandbox::initialize()
     if (!fire_shader_->load()) {
         logger->error("Failed to load fire shader, falling back to basic");
         fire_shader_.reset();
+    }
+
+    silk_shader_ = std::make_unique<TrailShader>(
+        "resources/shaders/trail_common.vert", "resources/shaders/trail_silk.frag"
+    );
+    if (!silk_shader_->load()) {
+        logger->error("Failed to load silk shader, falling back to basic");
+        silk_shader_.reset();
     }
 
     noise_texture_ = std::make_unique<TrailTexture>();
@@ -187,6 +197,8 @@ void TrailTestSandbox::render(const Camera& camera)
     glEnable(GL_BLEND);
     if (config.blend == TrailBlendMode::Additive)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    else if (config.blend == TrailBlendMode::Premultiplied)
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     else
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
@@ -202,6 +214,8 @@ void TrailTestSandbox::render(const Camera& camera)
         shader = energy_shader_.get();
     else if (config.shader == TrailShaderPreset::Fire && fire_shader_ && noise_texture_)
         shader = fire_shader_.get();
+    else if (config.shader == TrailShaderPreset::Silk && silk_shader_)
+        shader = silk_shader_.get();
 
     shader->use();
     shader->set_uniform("model", model);
@@ -235,6 +249,34 @@ void TrailTestSandbox::render(const Camera& camera)
         shader->set_uniform("uGlowIntensity", config.glow_intensity);
         shader->set_uniform("uGlobalAlpha", config.global_alpha);
         shader->set_uniform("uLifePower", config.life_power);
+    } else if (shader == silk_shader_.get()) {
+        shader->set_uniform("uTime", elapsed);
+        shader->set_uniform("uColorHead", config.color_head);
+        shader->set_uniform("uColorMid", config.color_mid);
+        shader->set_uniform("uColorTail", config.color_tail);
+        shader->set_uniform("uSpeed", config.flow_speed);
+        shader->set_uniform("uCorePower", config.core_power);
+        shader->set_uniform("uEdgeSoftness", config.edge_softness);
+        shader->set_uniform("uGlobalAlpha", config.global_alpha);
+        shader->set_uniform("uBreathSpeed", config.breath_speed);
+        shader->set_uniform("uGlowIntensity", config.glow_intensity);
+        shader->set_uniform("uTiling", config.uv_tiling);
+        shader->set_uniform("uStrands", config.silk_strands);
+        shader->set_uniform("uWave", config.silk_wave);
+        shader->set_uniform("uTrailLength", 2.0f);
+        shader->set_uniform("uArcHead", 2.0f);
+        shader->set_uniform("uRibbonWidth", std::max(config.width_head, 0.05f));
+        shader->set_uniform(
+            "uPremultiplied", config.blend == TrailBlendMode::Premultiplied ? 1 : 0
+        );
+        if (noise_texture_) {
+            noise_texture_->bind(0);
+            shader->set_uniform("uNoiseTex", 0);
+            shader->set_uniform("uNoiseScale", config.noise_scale);
+            shader->set_uniform("uNoiseStrength", config.noise_strength);
+        } else {
+            shader->set_uniform("uNoiseStrength", 0.0f);
+        }
     }
 
     vao_->bind();

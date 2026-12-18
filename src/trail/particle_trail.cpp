@@ -49,6 +49,16 @@ Vector3f random_cone_direction(std::mt19937& rng, const Vector3f& axis, float ha
             + bitangent * (std::sin(phi) * sin_theta))
         .normalized();
 }
+
+// Uniformly distributed direction on the unit sphere.
+Vector3f random_sphere_direction(std::mt19937& rng)
+{
+    std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+    const float cos_theta = 1.0f - 2.0f * unit(rng);
+    const float sin_theta = std::sqrt(std::max(0.0f, 1.0f - cos_theta * cos_theta));
+    const float phi       = unit(rng) * 2.0f * pi<float>();
+    return Vector3f(sin_theta * std::cos(phi), cos_theta, sin_theta * std::sin(phi));
+}
 } // namespace
 
 ParticleTrail::~ParticleTrail()
@@ -60,6 +70,7 @@ void ParticleTrail::release()
 {
     spark_shader_.reset();
     smoke_shader_.reset();
+    moon_shader_.reset();
     particle_shader_.reset();
     energy_shader_.reset();
     basic_shader_.reset();
@@ -71,10 +82,17 @@ void ParticleTrail::release()
     vao_.reset();
     particles_.clear();
     smoke_particles_.clear();
+    moons_.clear();
     capacity_       = 0;
     smoke_capacity_ = 0;
-    emitter_object_ = nullptr;
-    initialized_    = false;
+    moon_capacity_  = 0;
+    emitter_object_         = nullptr;
+    emit_accumulator_       = 0.0f;
+    smoke_emit_accumulator_ = 0.0f;
+    moon_emit_accumulator_  = 0.0f;
+    moon_distance_acc_      = 0.0f;
+    burst_cooldown_         = 0.0f;
+    initialized_            = false;
     initialize_failed_ = false;
 }
 
@@ -88,11 +106,18 @@ void ParticleTrail::clear()
         particle.state = ParticleState::Dead;
         particle.age   = particle.lifetime;
     }
+    for (Particle& particle: moons_) {
+        particle.state = ParticleState::Dead;
+        particle.age   = particle.lifetime;
+    }
     emitter_object_         = nullptr;
     has_last_center_        = false;
     emitter_velocity_       = Vector3f::Zero();
     emit_accumulator_       = 0.0f;
     smoke_emit_accumulator_ = 0.0f;
+    moon_emit_accumulator_  = 0.0f;
+    moon_distance_acc_      = 0.0f;
+    burst_cooldown_         = 0.0f;
     bounds_object_          = nullptr;
 }
 
@@ -101,8 +126,8 @@ bool ParticleTrail::reload_shaders()
     bool         any       = false;
     bool         ok        = true;
     TrailShader* shaders[] = {
-        spark_shader_.get(), smoke_shader_.get(), particle_shader_.get(), energy_shader_.get(),
-        basic_shader_.get(),
+        spark_shader_.get(), smoke_shader_.get(), moon_shader_.get(), particle_shader_.get(),
+        energy_shader_.get(), basic_shader_.get(),
     };
     for (TrailShader* shader: shaders) {
         if (shader == nullptr)
@@ -127,6 +152,10 @@ std::size_t ParticleTrail::active_count() const
         if (particle.state != ParticleState::Dead)
             ++count;
     }
+    for (const Particle& particle: moons_) {
+        if (particle.state != ParticleState::Dead)
+            ++count;
+    }
     return count;
 }
 
@@ -146,6 +175,14 @@ void ParticleTrail::ensure_smoke_capacity(std::size_t capacity)
     smoke_capacity_ = capacity;
 }
 
+void ParticleTrail::ensure_moon_capacity(std::size_t capacity)
+{
+    if (capacity == moon_capacity_)
+        return;
+    moons_.resize(capacity);
+    moon_capacity_ = capacity;
+}
+
 bool ParticleTrail::spawn_spark(
     const Vector3f& position, const Vector3f& velocity, float lifetime
 )
@@ -153,13 +190,15 @@ bool ParticleTrail::spawn_spark(
     for (Particle& particle: particles_) {
         if (particle.state != ParticleState::Dead)
             continue;
-        particle.position = position;
-        particle.velocity = velocity;
-        particle.age      = 0.0f;
-        particle.lifetime = lifetime;
-        particle.rotation = 0.0f;
-        particle.spin     = 0.0f;
-        particle.state    = ParticleState::Alive;
+        particle.position   = position;
+        particle.velocity   = velocity;
+        particle.age        = 0.0f;
+        particle.lifetime   = lifetime;
+        particle.rotation   = 0.0f;
+        particle.spin       = 0.0f;
+        particle.size_scale = 1.0f;
+        particle.seed       = 0.0f;
+        particle.state      = ParticleState::Alive;
         return true;
     }
     return false;
@@ -172,13 +211,37 @@ bool ParticleTrail::spawn_smoke(
     for (Particle& particle: smoke_particles_) {
         if (particle.state != ParticleState::Dead)
             continue;
-        particle.position = position;
-        particle.velocity = velocity;
-        particle.age      = 0.0f;
-        particle.lifetime = lifetime;
-        particle.rotation = 0.0f;
-        particle.spin     = spin;
-        particle.state    = ParticleState::Alive;
+        particle.position   = position;
+        particle.velocity   = velocity;
+        particle.age        = 0.0f;
+        particle.lifetime   = lifetime;
+        particle.rotation   = 0.0f;
+        particle.spin       = spin;
+        particle.size_scale = 1.0f;
+        particle.seed       = 0.0f;
+        particle.state      = ParticleState::Alive;
+        return true;
+    }
+    return false;
+}
+
+bool ParticleTrail::spawn_moon(
+    const Vector3f& position, const Vector3f& velocity, float lifetime, float rotation, float spin,
+    float size_scale, float seed
+)
+{
+    for (Particle& particle: moons_) {
+        if (particle.state != ParticleState::Dead)
+            continue;
+        particle.position   = position;
+        particle.velocity   = velocity;
+        particle.age        = 0.0f;
+        particle.lifetime   = lifetime;
+        particle.rotation   = rotation;
+        particle.spin       = spin;
+        particle.size_scale = size_scale;
+        particle.seed       = seed;
+        particle.state      = ParticleState::Alive;
         return true;
     }
     return false;
@@ -209,6 +272,14 @@ void ParticleTrail::initialize()
         spark_shader_.reset();
     }
 
+    moon_shader_ = std::make_unique<TrailShader>(
+        "resources/shaders/trail_common.vert", "resources/shaders/trail_moon.frag"
+    );
+    if (!moon_shader_->load()) {
+        logger->error("Failed to load moon shader, falling back");
+        moon_shader_.reset();
+    }
+
     if (std::filesystem::exists("resources/shaders/trail_particle.frag")) {
         particle_shader_ = std::make_unique<TrailShader>(
             "resources/shaders/trail_common.vert", "resources/shaders/trail_particle.frag"
@@ -235,7 +306,8 @@ void ParticleTrail::initialize()
         basic_shader_.reset();
     }
 
-    if (!smoke_shader_ && !spark_shader_ && !particle_shader_ && !energy_shader_ && !basic_shader_) {
+    if (!smoke_shader_ && !spark_shader_ && !moon_shader_ && !particle_shader_ && !energy_shader_
+        && !basic_shader_) {
         logger->error("No usable particle trail shader");
         initialize_failed_ = true;
         return;
@@ -277,7 +349,7 @@ void ParticleTrail::initialize()
     indices_->to_gpu();
     vao_->release();
 
-    logger->info("Particle trail initialized (smoke + sparks)");
+    logger->info("Particle trail initialized (smoke + sparks + moons)");
 }
 
 void ParticleTrail::update(const Scene& scene, float dt)
@@ -288,12 +360,16 @@ void ParticleTrail::update(const Scene& scene, float dt)
     if (dt <= 0.0f)
         return;
 
-    // Spark pool is bounded by max_particles; smoke uses a quarter budget so it
-    // stays a secondary layer and does not starve the sparks.
+    burst_cooldown_ = std::max(0.0f, burst_cooldown_ - dt);
+
+    // Spark pool is bounded by max_particles; smoke and moons each use half
+    // the budget so secondary layers do not starve the primary sparks.
     const std::size_t spark_wanted = static_cast<std::size_t>(std::max(0, config.max_particles));
     const std::size_t smoke_wanted = static_cast<std::size_t>(std::max(0, config.max_particles / 2));
+    const std::size_t moon_wanted  = static_cast<std::size_t>(std::max(0, config.max_particles / 2));
     ensure_spark_capacity(spark_wanted);
     ensure_smoke_capacity(smoke_wanted);
+    ensure_moon_capacity(moon_wanted);
 
     const Object* selected = scene.selected_object;
     if (selected != emitter_object_) {
@@ -302,6 +378,8 @@ void ParticleTrail::update(const Scene& scene, float dt)
         emitter_velocity_       = Vector3f::Zero();
         emit_accumulator_       = 0.0f;
         smoke_emit_accumulator_ = 0.0f;
+        moon_emit_accumulator_  = 0.0f;
+        moon_distance_acc_      = 0.0f;
     }
 
     Vector3f emitter_center = Vector3f::Zero();
@@ -337,6 +415,8 @@ void ParticleTrail::update(const Scene& scene, float dt)
                 emitter_velocity_       = Vector3f::Zero();
                 emit_accumulator_       = 0.0f;
                 smoke_emit_accumulator_ = 0.0f;
+                moon_emit_accumulator_  = 0.0f;
+                moon_distance_acc_      = 0.0f;
             } else if (distance > 1e-4f) {
                 emitter_velocity_         = delta / dt;
                 const Vector3f motion_dir = delta.normalized();
@@ -372,6 +452,10 @@ void ParticleTrail::update(const Scene& scene, float dt)
                 const bool emitting_smoke =
                     trail_mode_on && config.smoke_enabled && config.smoke_emission_rate > 0.0f
                     && smoke_capacity_ > 0;
+                const bool emitting_moons =
+                    trail_mode_on && config.moon_enabled && moon_capacity_ > 0
+                    && ((config.moon_phase_anim && config.moon_spacing > 1e-4f)
+                        || (!config.moon_phase_anim && config.moon_emission_rate > 0.0f));
 
                 std::uniform_real_distribution<float> unit(0.0f, 1.0f);
 
@@ -456,6 +540,125 @@ void ParticleTrail::update(const Scene& scene, float dt)
                             break;
                     }
                 }
+
+                if (emitting_moons) {
+                    const float lifetime = std::max(config.moon_lifetime, 0.01f);
+                    if (config.moon_phase_anim && config.moon_spacing > 1e-4f) {
+                        // Ordered lunar phase chain: emit one moon every moon_spacing
+                        // world units along the dash path with consistent orientation.
+                        const float spacing = std::max(config.moon_spacing, 0.05f);
+                        moon_distance_acc_ += distance;
+                        int bursts = static_cast<int>(moon_distance_acc_ / spacing);
+                        if (bursts > max_bursts_per_frame)
+                            bursts = max_bursts_per_frame;
+                        if (bursts > 0)
+                            moon_distance_acc_ -= static_cast<float>(bursts) * spacing;
+
+                        for (int b = 0; b < bursts; ++b) {
+                            const float fraction =
+                                (static_cast<float>(b) + 0.5f) / static_cast<float>(bursts);
+                            const float    offset_angle = unit(rng_) * 2.0f * pi<float>();
+                            const float    offset_r = config.moon_spawn_radius * unit(rng_);
+                            const Vector3f spawn_offset =
+                                (offset_axis_a * std::cos(offset_angle)
+                                 + offset_axis_b * std::sin(offset_angle))
+                                * offset_r;
+                            const Vector3f spawn_position = last_center_ + delta * fraction
+                                                          - motion_dir * trailing_offset
+                                                          + spawn_offset;
+                            const Vector3f drift_dir = random_sphere_direction(rng_);
+                            const Vector3f spawn_velocity =
+                                emitter_velocity_ * 0.03f
+                                + drift_dir * (config.moon_initial_speed * unit(rng_))
+                                + Vector3f(
+                                    0.0f, config.moon_rise * (0.5f + 0.5f * unit(rng_)), 0.0f
+                                );
+                            const float rotation   = (unit(rng_) - 0.5f) * 0.14f;
+                            const float spin       = (unit(rng_) - 0.5f) * 2.0f * config.moon_spin;
+                            const float size_scale = 0.92f + 0.16f * unit(rng_);
+                            if (!spawn_moon(
+                                    spawn_position, spawn_velocity, lifetime, rotation, spin,
+                                    size_scale, unit(rng_)
+                                ))
+                                break;
+                        }
+                    } else {
+                        moon_emit_accumulator_ += config.moon_emission_rate * dt;
+                        int bursts = static_cast<int>(moon_emit_accumulator_);
+                        if (bursts > max_bursts_per_frame)
+                            bursts = max_bursts_per_frame;
+                        if (bursts > 0)
+                            moon_emit_accumulator_ -= static_cast<float>(bursts);
+
+                        for (int b = 0; b < bursts; ++b) {
+                            const float fraction =
+                                (static_cast<float>(b) + 0.5f) / static_cast<float>(bursts);
+                            const float    offset_angle = unit(rng_) * 2.0f * pi<float>();
+                            const float    offset_radius =
+                                config.moon_spawn_radius * std::sqrt(unit(rng_));
+                            const Vector3f spawn_offset =
+                                (offset_axis_a * std::cos(offset_angle)
+                                 + offset_axis_b * std::sin(offset_angle))
+                                * offset_radius;
+                            const Vector3f spawn_position = last_center_ + delta * fraction
+                                                          - motion_dir * trailing_offset
+                                                          + spawn_offset;
+                            const Vector3f direction = random_sphere_direction(rng_);
+                            const float    speed =
+                                config.moon_initial_speed * (0.4f + 0.8f * unit(rng_));
+                            const Vector3f spawn_velocity =
+                                emitter_velocity_ * emitter_velocity_inherit + direction * speed
+                                + Vector3f(0.0f, config.moon_rise * (0.5f + unit(rng_)), 0.0f);
+                            const float seed       = unit(rng_);
+                            const float rotation   = seed * 6.2831853f;
+                            const float spin       = (unit(rng_) - 0.5f) * 2.0f * config.moon_spin;
+                            const float size_scale = 0.7f + 0.6f * unit(rng_);
+                            if (!spawn_moon(
+                                    spawn_position, spawn_velocity, lifetime, rotation, spin,
+                                    size_scale, seed
+                                ))
+                                break;
+                        }
+                    }
+                }
+
+                // One-shot dash initiation burst: a clean luminous full-moon flash
+                // at the dash origin plus a narrow rearward fan of high-speed streaks.
+                if (trail_mode_on && config.burst_enabled && burst_cooldown_ <= 0.0f
+                    && emitter_velocity_.norm() > config.burst_threshold) {
+                    burst_cooldown_ = std::max(config.burst_cooldown, 0.05f);
+                    const Vector3f burst_center =
+                        emitter_center - motion_dir * trailing_offset * 0.35f;
+                    const float burst_life = std::max(config.burst_lifetime, 0.05f);
+                    if (config.moon_enabled && moon_capacity_ > 0) {
+                        spawn_moon(
+                            burst_center,
+                            Vector3f(0.0f, config.moon_rise * 0.3f, 0.0f),
+                            burst_life * 1.15f, 0.0f, 0.0f, config.burst_size_mult, unit(rng_)
+                        );
+                    }
+                    if (config.sparks_enabled && capacity_ > 0) {
+                        const int   burst_count = std::clamp(config.burst_count, 1, 64);
+                        const float cone_rad    = radians(18.0f);
+                        for (int b = 0; b < burst_count; ++b) {
+                            const Vector3f dir =
+                                random_cone_direction(rng_, -motion_dir, cone_rad);
+                            const float spd =
+                                config.burst_speed * (0.65f + 0.70f * unit(rng_));
+                            const float offset_angle = unit(rng_) * 2.0f * pi<float>();
+                            const float offset_r     = config.spawn_radius * unit(rng_);
+                            const Vector3f lateral =
+                                (offset_axis_a * std::cos(offset_angle)
+                                 + offset_axis_b * std::sin(offset_angle))
+                                * offset_r;
+                            spawn_spark(
+                                burst_center + lateral,
+                                dir * spd,
+                                burst_life * (0.65f + 0.50f * unit(rng_))
+                            );
+                        }
+                    }
+                }
             }
         }
 
@@ -466,6 +669,8 @@ void ParticleTrail::update(const Scene& scene, float dt)
         emitter_velocity_       = Vector3f::Zero();
         emit_accumulator_       = 0.0f;
         smoke_emit_accumulator_ = 0.0f;
+        moon_emit_accumulator_  = 0.0f;
+        moon_distance_acc_      = 0.0f;
     }
 
     // ---- simulate spark layer (Alive -> Fading -> Dead) ----
@@ -525,6 +730,29 @@ void ParticleTrail::update(const Scene& scene, float dt)
         particle.velocity.y() += smoke_buoyancy * dt;
         if (smoke_drag > 0.0f)
             particle.velocity *= std::exp(-smoke_drag * dt);
+        particle.position += particle.velocity * dt;
+        particle.rotation += particle.spin * dt;
+    }
+
+    // ---- simulate moon layer: slow drag + spin, no gravity unless configured ----
+    const float moon_drag = std::max(config.moon_drag, 0.0f);
+    for (Particle& particle: moons_) {
+        if (particle.state == ParticleState::Dead)
+            continue;
+
+        particle.age += dt;
+        if (particle.age >= particle.lifetime) {
+            particle.state = ParticleState::Dead;
+            continue;
+        }
+        particle.state = particle.age >= particle.lifetime * fade_start_ratio
+                           ? ParticleState::Fading
+                           : ParticleState::Alive;
+
+        if (config.motion == TrailMotionPreset::Gravity)
+            particle.velocity.y() -= config.gravity * dt * 0.35f;
+        if (moon_drag > 0.0f)
+            particle.velocity *= std::exp(-moon_drag * dt);
         particle.position += particle.velocity * dt;
         particle.rotation += particle.spin * dt;
     }
@@ -842,8 +1070,150 @@ void ParticleTrail::render_sparks(const Camera& camera)
     vao_->release();
 }
 
+void ParticleTrail::render_moons(const Camera& camera)
+{
+    const TrailConfig& config = trail_config();
+    if (!config.enabled || !config.moon_enabled)
+        return;
+    if (config.mode != TrailMode::Particle && config.mode != TrailMode::Both)
+        return;
+
+    std::size_t live_count = 0;
+    for (const Particle& particle: moons_) {
+        if (particle.state != ParticleState::Dead)
+            ++live_count;
+    }
+    if (live_count == 0)
+        return;
+
+    GLStateGuard state_guard;
+
+    if (!initialized_)
+        initialize();
+    if (initialize_failed_)
+        return;
+
+    TrailShader* shader            = nullptr;
+    bool         fallback_particle = false;
+    if (moon_shader_) {
+        shader = moon_shader_.get();
+    } else if (glow_texture_ && particle_shader_) {
+        shader            = particle_shader_.get();
+        fallback_particle = true;
+    }
+    if (shader == nullptr)
+        return;
+
+    Camera         cam             = camera;
+    const Matrix4f view            = cam.view();
+    const Matrix4f view_projection = cam.projection() * view;
+    const Matrix4f inv_view        = view.inverse();
+    const Vector3f right           = inv_view.block<3, 1>(0, 0).normalized();
+    const Vector3f up              = inv_view.block<3, 1>(0, 1).normalized();
+
+    vao_->bind();
+    positions_->data.clear();
+    uvs_->data.clear();
+    lifetimes_->data.clear();
+    indices_->data.clear();
+
+    unsigned int vertex_base = 0;
+    for (const Particle& particle: moons_) {
+        if (particle.state == ParticleState::Dead)
+            continue;
+
+        const float life_ratio =
+            std::clamp(1.0f - particle.age / std::max(particle.lifetime, 1e-4f), 0.0f, 1.0f);
+        const float base_size = config.moon_size * particle.size_scale
+                              * (config.moon_size_end_scale
+                                 + (1.0f - config.moon_size_end_scale) * life_ratio);
+        if (base_size <= 0.0f)
+            continue;
+
+        // Rotating camera-facing billboard; the moon shader carves the crescent
+        // shape procedurally inside the quad UV range.
+        const float    c      = std::cos(particle.rotation);
+        const float    s      = std::sin(particle.rotation);
+        const Vector3f axis_r = right * c - up * s;
+        const Vector3f axis_u = right * s + up * c;
+
+        const Vector3f& center = particle.position;
+        const Vector3f  p0     = center - axis_r * base_size - axis_u * base_size;
+        const Vector3f  p1     = center + axis_r * base_size - axis_u * base_size;
+        const Vector3f  p2     = center + axis_r * base_size + axis_u * base_size;
+        const Vector3f  p3     = center - axis_r * base_size + axis_u * base_size;
+
+        positions_->append(p0.x(), p0.y(), p0.z());
+        positions_->append(p1.x(), p1.y(), p1.z());
+        positions_->append(p2.x(), p2.y(), p2.z());
+        positions_->append(p3.x(), p3.y(), p3.z());
+
+        uvs_->append(0.0f, 0.0f);
+        uvs_->append(1.0f, 0.0f);
+        uvs_->append(1.0f, 1.0f);
+        uvs_->append(0.0f, 1.0f);
+
+        lifetimes_->append(life_ratio);
+        lifetimes_->append(life_ratio);
+        lifetimes_->append(life_ratio);
+        lifetimes_->append(life_ratio);
+
+        indices_->append(vertex_base + 0u, vertex_base + 1u, vertex_base + 2u);
+        indices_->append(vertex_base + 0u, vertex_base + 2u, vertex_base + 3u);
+        vertex_base += 4u;
+    }
+
+    if (indices_->data.empty()) {
+        vao_->release();
+        return;
+    }
+
+    positions_->to_gpu();
+    uvs_->to_gpu();
+    lifetimes_->to_gpu();
+    indices_->bind();
+    indices_->to_gpu();
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_CULL_FACE);
+
+    if (config.wireframe)
+        glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+
+    const float elapsed = std::fmod(
+        std::chrono::duration<float>(std::chrono::steady_clock::now() - start_time_).count(),
+        1000.0f
+    );
+    const Matrix4f model = Matrix4f::Identity();
+
+    shader->use();
+    shader->set_uniform("model", model);
+    shader->set_uniform("view_projection", view_projection);
+    shader->set_uniform("uTime", elapsed);
+    shader->set_uniform("uColorStart", config.moon_color_start);
+    shader->set_uniform("uColorEnd", config.moon_color_end);
+    shader->set_uniform("uLifePower", config.life_power);
+    shader->set_uniform("uGlobalAlpha", config.global_alpha * config.glow_intensity);
+    shader->set_uniform("uInnerOffset", config.moon_inner_offset);
+    shader->set_uniform("uInnerRadius", config.moon_inner_radius);
+    shader->set_uniform("uPhaseAnim", config.moon_phase_anim ? 1 : 0);
+    if (fallback_particle) {
+        glow_texture_->bind(1);
+        shader->set_uniform("uGlowTex", 1);
+    }
+
+    indices_->bind();
+    glDrawElements(
+        GL_TRIANGLES, static_cast<GLsizei>(indices_->data.size()), GL_UNSIGNED_INT, (void*)0
+    );
+    vao_->release();
+}
+
 void ParticleTrail::render(const Camera& camera)
 {
     render_smoke(camera);
     render_sparks(camera);
+    render_moons(camera);
 }

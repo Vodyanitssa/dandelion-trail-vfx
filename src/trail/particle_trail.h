@@ -32,8 +32,10 @@ struct Particle
     Eigen::Vector3f velocity = Eigen::Vector3f::Zero();
     float           age      = 0.0f;
     float           lifetime = 1.0f;
-    float           rotation = 0.0f; // Current roll angle of the billboard (smoke).
-    float           spin     = 0.0f; // Angular velocity in rad/s (smoke).
+    float           rotation = 0.0f; // Current roll angle of the billboard (smoke/moons).
+    float           spin     = 0.0f; // Angular velocity in rad/s (smoke/moons).
+    float           size_scale = 1.0f; // Per-particle size multiplier (moons/burst).
+    float           seed       = 0.0f; // Per-particle random seed (moons).
     ParticleState   state    = ParticleState::Dead;
 };
 
@@ -66,7 +68,9 @@ public:
     void render_smoke(const Camera& camera);
     // Draw the spark layer (additive blending, stretched along velocity).
     void render_sparks(const Camera& camera);
-    // Draw both layers back to back (smoke then sparks). Convenience wrapper.
+    // Draw the crescent moon layer (additive blending, rotating billboards).
+    void render_moons(const Camera& camera);
+    // Draw all layers back to back (smoke, sparks then moons). Convenience wrapper.
     void render(const Camera& camera);
     // Drop all particles and reset the emitter state.
     void clear();
@@ -83,6 +87,7 @@ private:
 
     void ensure_smoke_capacity(std::size_t capacity);
     void ensure_spark_capacity(std::size_t capacity);
+    void ensure_moon_capacity(std::size_t capacity);
 
     bool spawn_smoke(
         const Eigen::Vector3f& position, const Eigen::Vector3f& velocity, float lifetime,
@@ -90,6 +95,10 @@ private:
     );
     bool spawn_spark(
         const Eigen::Vector3f& position, const Eigen::Vector3f& velocity, float lifetime
+    );
+    bool spawn_moon(
+        const Eigen::Vector3f& position, const Eigen::Vector3f& velocity, float lifetime,
+        float rotation, float spin, float size_scale, float seed
     );
 
     bool initialized_       = false;
@@ -99,15 +108,20 @@ private:
 
     std::vector<Particle> particles_;       // Spark layer.
     std::vector<Particle> smoke_particles_; // Smoke layer.
+    std::vector<Particle> moons_;           // Crescent moon layer.
     std::size_t           capacity_       = 0; // Spark capacity.
     std::size_t           smoke_capacity_ = 0; // Smoke capacity.
+    std::size_t           moon_capacity_  = 0; // Moon capacity.
 
     const Object*   emitter_object_   = nullptr;
     bool            has_last_center_  = false;
     Eigen::Vector3f last_center_      = Eigen::Vector3f::Zero();
     Eigen::Vector3f emitter_velocity_ = Eigen::Vector3f::Zero();
-    float           emit_accumulator_       = 0.0f; // Spark emission accumulator.
-    float           smoke_emit_accumulator_ = 0.0f; // Smoke emission accumulator.
+    float           emit_accumulator_        = 0.0f; // Spark emission accumulator.
+    float           smoke_emit_accumulator_  = 0.0f; // Smoke emission accumulator.
+    float           moon_emit_accumulator_   = 0.0f; // Time-based moon emission accumulator.
+    float           moon_distance_acc_       = 0.0f; // Distance-based moon spacing accumulator.
+    float           burst_cooldown_          = 0.0f; // Dash burst cooldown timer.
 
     // Local-space bounds of the selected object, used to emit particles at
     // the trailing side instead of inside the opaque mesh.
@@ -125,6 +139,7 @@ private:
     std::unique_ptr<TrailShader>               particle_shader_; // Fallback for sparks.
     std::unique_ptr<TrailShader>               smoke_shader_;
     std::unique_ptr<TrailShader>               spark_shader_;
+    std::unique_ptr<TrailShader>               moon_shader_;
     std::unique_ptr<TrailShader>               energy_shader_;
     std::unique_ptr<TrailShader>               basic_shader_;
     std::unique_ptr<TrailTexture>              glow_texture_;

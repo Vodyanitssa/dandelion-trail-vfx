@@ -83,10 +83,9 @@ Platform::Platform()
     set_opengl_properties();
     // Compile shaders used by the preview renderer.
     renderer.compile_shaders();
-    // Draw order after opaque geometry: smoke (alpha) -> fire ribbon (additive)
-    // -> sparks (additive) -> test sandbox. Splitting the particle trail into
-    // smoke and sparks lets the additive fire ribbon sit between them so the
-    // smoke is correctly occluded by the fire instead of dimming it.
+    // Draw order after opaque geometry: smoke (alpha) -> ribbon (pale blue
+    // silk/energy) -> sparks/speed lines (additive) -> crescent moons
+    // (additive) -> test sandbox.
     renderer.add_post_render_callback([]([[maybe_unused]]
                                          Scene&        scene,
                                          const Camera& camera) {
@@ -99,6 +98,11 @@ Platform::Platform()
                                          Scene&        scene,
                                          const Camera& camera) {
         particle_trail().render_sparks(camera);
+    });
+    renderer.add_post_render_callback([]([[maybe_unused]]
+                                         Scene&        scene,
+                                         const Camera& camera) {
+        particle_trail().render_moons(camera);
     });
     renderer.add_post_render_callback([]([[maybe_unused]]
                                          Scene&        scene,

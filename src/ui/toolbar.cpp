@@ -674,6 +674,161 @@ void Toolbar::simulate_mode(Scene& scene)
     }
 }
 
+namespace {
+void apply_columbina_style(TrailConfig& config)
+{
+    config.enabled                 = true;
+    config.mode                    = TrailMode::Both;
+    config.shader                  = TrailShaderPreset::Silk;
+    config.blend                   = TrailBlendMode::Premultiplied;
+    config.time_scale              = 1.0f;
+    config.lifetime                = 1.2f;
+    config.max_segments            = 96;
+    config.width_head              = 0.44f;
+    config.width_tail              = 0.10f;
+    config.color_head              = Vector3f(0.92f, 0.98f, 1.00f);
+    config.color_mid               = Vector3f(0.46f, 0.76f, 1.00f);
+    config.color_tail              = Vector3f(0.24f, 0.38f, 0.90f);
+    config.flow_speed              = 0.55f;
+    config.uv_tiling               = 1.0f;
+    config.noise_scale             = 2.0f;
+    config.noise_strength          = 0.20f;
+    config.dissolve                = 0.0f;
+    config.glow_intensity          = 1.25f;
+    config.global_alpha            = 0.88f;
+    config.breath_speed            = 0.28f;
+    config.life_power              = 1.6f;
+    config.core_power              = 1.8f;
+    config.edge_softness           = 0.65f;
+    config.silk_strands            = 3;
+    config.silk_wave               = 0.28f;
+    config.spawn_radius            = 0.12f;
+    config.particle_lifetime       = 0.40f;
+    config.max_particles           = 512;
+    config.emission_rate           = 18.0f;
+    config.particle_size           = 0.015f;
+    config.particle_size_end_scale = 0.20f;
+    config.motion                  = TrailMotionPreset::None;
+    config.drag                    = 1.6f;
+    config.initial_speed           = 1.6f;
+    config.spread_angle            = 6.0f;
+    config.gravity                 = 9.8f;
+    config.wind                    = Vector3f(1.0f, 0.0f, 0.0f);
+    config.wind_strength           = 0.0f;
+    config.vortex_strength         = 0.0f;
+    config.vortex_radius           = 1.0f;
+    config.smoke_enabled           = false;
+    config.sparks_enabled          = false;
+    config.moon_enabled            = true;
+    config.spark_stretch           = 0.50f;
+    config.spark_color_start       = Vector3f(0.92f, 0.98f, 1.00f);
+    config.spark_color_end         = Vector3f(0.42f, 0.68f, 1.00f);
+    config.moon_phase_anim         = true;
+    config.moon_spacing            = 0.38f;
+    config.moon_emission_rate      = 10.0f;
+    config.moon_lifetime           = 1.15f;
+    config.moon_size               = 0.12f;
+    config.moon_size_end_scale     = 0.55f;
+    config.moon_spawn_radius       = 0.06f;
+    config.moon_initial_speed      = 0.08f;
+    config.moon_drag               = 2.00f;
+    config.moon_rise               = 0.04f;
+    config.moon_spin               = 0.00f;
+    config.moon_inner_offset       = 0.36f;
+    config.moon_inner_radius       = 0.32f;
+    config.moon_color_start        = Vector3f(0.95f, 0.99f, 1.00f);
+    config.moon_color_end          = Vector3f(0.34f, 0.56f, 0.98f);
+    config.burst_enabled           = false;
+    config.burst_threshold         = 2.2f;
+    config.burst_cooldown          = 0.75f;
+    config.burst_count             = 12;
+    config.burst_speed             = 2.4f;
+    config.burst_size_mult         = 1.45f;
+    config.burst_lifetime          = 0.38f;
+    config.stencil_dedupe          = true;
+    config.dark_background         = true;
+}
+
+void apply_fire_style(TrailConfig& config)
+{
+    config.mode                    = TrailMode::Both;
+    config.shader                  = TrailShaderPreset::Fire;
+    config.blend                   = TrailBlendMode::Additive;
+    config.lifetime                = 1.0f;
+    config.max_segments            = 64;
+    config.width_head              = 0.25f;
+    config.width_tail              = 0.02f;
+    config.color_head              = Vector3f(0.30f, 0.80f, 1.00f);
+    config.color_mid               = Vector3f(0.55f, 0.95f, 1.00f);
+    config.color_tail              = Vector3f(0.10f, 0.15f, 0.60f);
+    config.flow_speed              = 1.0f;
+    config.uv_tiling               = 1.0f;
+    config.noise_scale             = 2.0f;
+    config.noise_strength          = 0.15f;
+    config.dissolve                = 0.0f;
+    config.glow_intensity          = 1.0f;
+    config.global_alpha            = 1.0f;
+    config.breath_speed            = 1.0f;
+    config.life_power              = 2.0f;
+    config.core_power              = 3.0f;
+    config.edge_softness           = 0.35f;
+    config.particle_lifetime       = 1.0f;
+    config.emission_rate           = 60.0f;
+    config.particle_size           = 0.08f;
+    config.particle_size_end_scale = 0.25f;
+    config.initial_speed           = 0.0f;
+    config.spread_angle            = 30.0f;
+    config.drag                    = 0.0f;
+    config.spawn_radius            = 0.10f;
+    config.motion                  = TrailMotionPreset::None;
+    config.smoke_enabled           = true;
+    config.sparks_enabled          = true;
+    config.moon_enabled            = false;
+    config.smoke_emission_rate     = 30.0f;
+    config.smoke_lifetime          = 1.8f;
+    config.smoke_size_start        = 0.15f;
+    config.smoke_size_end          = 0.60f;
+    config.smoke_rise              = 0.90f;
+    config.smoke_drag              = 1.50f;
+    config.smoke_spin              = 0.60f;
+    config.smoke_color_start       = Vector3f(0.16f, 0.15f, 0.14f);
+    config.smoke_color_end         = Vector3f(0.28f, 0.10f, 0.06f);
+    config.spark_stretch           = 0.08f;
+    config.spark_color_start       = Vector3f(1.00f, 0.85f, 0.35f);
+    config.spark_color_end         = Vector3f(0.90f, 0.25f, 0.05f);
+    config.burst_enabled           = false;
+    config.stencil_dedupe          = true;
+}
+
+void apply_blade_style(TrailConfig& config)
+{
+    config.mode               = TrailMode::Ribbon;
+    config.shader             = TrailShaderPreset::Blade;
+    config.blend              = TrailBlendMode::Additive;
+    config.lifetime           = 1.0f;
+    config.max_segments       = 64;
+    config.width_head         = 0.25f;
+    config.width_tail         = 0.02f;
+    config.color_head         = Vector3f(0.30f, 0.80f, 1.00f);
+    config.color_mid          = Vector3f(0.55f, 0.95f, 1.00f);
+    config.color_tail         = Vector3f(0.10f, 0.15f, 0.60f);
+    config.flow_speed         = 1.0f;
+    config.uv_tiling          = 1.0f;
+    config.noise_scale        = 2.0f;
+    config.noise_strength     = 0.15f;
+    config.glow_intensity     = 1.0f;
+    config.global_alpha       = 1.0f;
+    config.breath_speed       = 1.0f;
+    config.core_power         = 3.0f;
+    config.edge_softness      = 0.35f;
+    config.smoke_enabled      = false;
+    config.sparks_enabled     = false;
+    config.moon_enabled       = false;
+    config.burst_enabled      = false;
+    config.stencil_dedupe     = true;
+}
+} // namespace
+
 void Toolbar::trail_mode(Scene& scene)
 {
     (void)scene;
@@ -685,6 +840,17 @@ void Toolbar::trail_mode(Scene& scene)
     TrailConfig& config = trail_config();
 
     ImGui::SeparatorText("Global");
+    if (ImGui::Button("Columbina Style")) {
+        apply_columbina_style(config);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Fire Style")) {
+        apply_fire_style(config);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Blade Style")) {
+        apply_blade_style(config);
+    }
     ImGui::Checkbox("Enable", &config.enabled);
     int mode_index = static_cast<int>(config.mode);
     if (ImGui::Combo("Mode", &mode_index, "Off\0Ribbon\0Particle\0Both\0")) {
@@ -692,12 +858,12 @@ void Toolbar::trail_mode(Scene& scene)
     }
     int shader_index = static_cast<int>(config.shader);
     if (ImGui::Combo(
-            "Shader Preset", &shader_index, "Basic\0Energy\0Fire\0ParticleGlow\0Blade\0"
+            "Shader Preset", &shader_index, "Basic\0Energy\0Fire\0ParticleGlow\0Blade\0Silk\0"
         )) {
         config.shader = static_cast<TrailShaderPreset>(shader_index);
     }
     int blend_index = static_cast<int>(config.blend);
-    if (ImGui::Combo("Blend", &blend_index, "Alpha\0Additive\0")) {
+    if (ImGui::Combo("Blend", &blend_index, "Alpha\0Additive\0Premultiplied\0")) {
         config.blend = static_cast<TrailBlendMode>(blend_index);
     }
     ImGui::SliderFloat("Time Scale", &config.time_scale, 0.0f, 2.0f);
@@ -715,6 +881,8 @@ void Toolbar::trail_mode(Scene& scene)
     ImGui::SliderFloat("Breath Speed", &config.breath_speed, 0.0f, 5.0f);
     ImGui::SliderFloat("Spark Glow", &config.glow_intensity, 0.0f, 3.0f);
     ImGui::SliderFloat("Stripe Tiling", &config.uv_tiling, 0.0f, 8.0f);
+    ImGui::SliderInt("Silk Strands", &config.silk_strands, 1, 8);
+    ImGui::SliderFloat("Silk Wave", &config.silk_wave, 0.0f, 1.0f);
     ImGui::Checkbox("Stencil Dedupe", &config.stencil_dedupe);
 
     ImGui::SeparatorText("Sparks (Additive)");
@@ -723,9 +891,9 @@ void Toolbar::trail_mode(Scene& scene)
     ImGui::SliderFloat("Spark Lifetime", &config.particle_lifetime, 0.05f, 5.0f);
     ImGui::SliderInt("Max Particles", &config.max_particles, 16, 4'096);
     ImGui::SliderFloat("Spark Emission Rate", &config.emission_rate, 0.0f, 400.0f, "%.0f / s");
-    ImGui::SliderFloat("Spark Size", &config.particle_size, 0.01f, 0.5f);
+    ImGui::SliderFloat("Spark Size", &config.particle_size, 0.005f, 0.5f);
     ImGui::SliderFloat("Size End Scale", &config.particle_size_end_scale, 0.0f, 1.0f);
-    ImGui::SliderFloat("Spark Stretch", &config.spark_stretch, 0.0f, 0.5f);
+    ImGui::SliderFloat("Spark Stretch", &config.spark_stretch, 0.0f, 1.0f);
     ImGui::SliderFloat("Initial Speed", &config.initial_speed, 0.0f, 10.0f);
     ImGui::SliderFloat("Spread Angle", &config.spread_angle, 0.0f, 180.0f);
     ImGui::ColorEdit3("Spark Start", config.spark_color_start.data(), ImGuiColorEditFlags_NoInputs);
@@ -745,6 +913,33 @@ void Toolbar::trail_mode(Scene& scene)
 
     ImGui::SliderFloat("Life Power", &config.life_power, 0.5f, 6.0f);
     ImGui::SliderFloat("Drag", &config.drag, 0.0f, 5.0f);
+
+    ImGui::SeparatorText("Crescent Moons (Additive)");
+    ImGui::Checkbox("Enable Moons", &config.moon_enabled);
+    ImGui::Checkbox("Moon Phase Anim", &config.moon_phase_anim);
+    ImGui::SliderFloat("Moon Spacing", &config.moon_spacing, 0.08f, 1.5f);
+    ImGui::SliderFloat("Moon Rate", &config.moon_emission_rate, 0.0f, 200.0f, "%.0f / s");
+    ImGui::SliderFloat("Moon Lifetime", &config.moon_lifetime, 0.1f, 4.0f);
+    ImGui::SliderFloat("Moon Size", &config.moon_size, 0.01f, 0.5f);
+    ImGui::SliderFloat("Moon End Scale", &config.moon_size_end_scale, 0.0f, 1.0f);
+    ImGui::SliderFloat("Moon Spawn Radius", &config.moon_spawn_radius, 0.0f, 1.0f);
+    ImGui::SliderFloat("Moon Initial Speed", &config.moon_initial_speed, 0.0f, 5.0f);
+    ImGui::SliderFloat("Moon Drag", &config.moon_drag, 0.0f, 5.0f);
+    ImGui::SliderFloat("Moon Rise", &config.moon_rise, 0.0f, 2.0f);
+    ImGui::SliderFloat("Moon Spin", &config.moon_spin, 0.0f, 5.0f);
+    ImGui::SliderFloat("Moon Cut Offset", &config.moon_inner_offset, 0.05f, 0.6f);
+    ImGui::SliderFloat("Moon Cut Radius", &config.moon_inner_radius, 0.05f, 0.6f);
+    ImGui::ColorEdit3("Moon Start", config.moon_color_start.data(), ImGuiColorEditFlags_NoInputs);
+    ImGui::ColorEdit3("Moon End", config.moon_color_end.data(), ImGuiColorEditFlags_NoInputs);
+
+    ImGui::SeparatorText("Dash Burst");
+    ImGui::Checkbox("Enable Burst", &config.burst_enabled);
+    ImGui::SliderFloat("Burst Threshold", &config.burst_threshold, 0.1f, 10.0f);
+    ImGui::SliderFloat("Burst Cooldown", &config.burst_cooldown, 0.05f, 3.0f);
+    ImGui::SliderInt("Burst Count", &config.burst_count, 1, 64);
+    ImGui::SliderFloat("Burst Speed", &config.burst_speed, 0.0f, 6.0f);
+    ImGui::SliderFloat("Burst Size Mult", &config.burst_size_mult, 0.5f, 6.0f);
+    ImGui::SliderFloat("Burst Lifetime", &config.burst_lifetime, 0.05f, 2.0f);
 
     ImGui::SeparatorText("Motion");
     int motion_index = static_cast<int>(config.motion);
