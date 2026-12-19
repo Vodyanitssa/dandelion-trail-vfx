@@ -420,28 +420,12 @@ void ParticleTrail::update(const Scene& scene, float dt)
             } else if (distance > 1e-4f) {
                 emitter_velocity_         = delta / dt;
                 const Vector3f motion_dir = delta.normalized();
-                // Distance from the visual center to the trailing surface of
-                // the object along the motion direction. Using the real mesh
-                // vertices keeps the trail attached to the object silhouette;
-                // very large meshes fall back to the bounding box support.
-                float       trailing_extent = 0.0f;
-                const auto& positions       = selected->mesh.positions;
-                if (!positions.empty() && positions.size() <= 20'000) {
-                    const Vector3f local_dir = linear.transpose() * motion_dir;
-                    float          min_proj  = 0.0f;
-                    for (const Vector3f& p: positions) {
-                        const float proj = local_dir.dot(p - local_bbox_center_);
-                        if (proj < min_proj)
-                            min_proj = proj;
-                    }
-                    trailing_extent = -min_proj;
-                } else if (!positions.empty()) {
-                    trailing_extent =
-                        std::fabs(motion_dir.dot(linear.col(0) * local_half_extent_.x()))
-                        + std::fabs(motion_dir.dot(linear.col(1) * local_half_extent_.y()))
-                        + std::fabs(motion_dir.dot(linear.col(2) * local_half_extent_.z()));
-                }
-                const float trailing_offset = trailing_extent + config.particle_size * 0.5f;
+                // World-space bounding-sphere radius of the object. Spawn points
+                // scatter on a thin shell around this radius so particles well up
+                // from all around the silhouette, instead of a single trailing
+                // point that jumps whenever the motion direction changes.
+                const float bbox_radius =
+                    (linear * local_half_extent_).norm() * config.spawn_sphere_scale;
 
                 const bool trail_mode_on =
                     config.enabled
@@ -458,15 +442,6 @@ void ParticleTrail::update(const Scene& scene, float dt)
                         || (!config.moon_phase_anim && config.moon_emission_rate > 0.0f));
 
                 std::uniform_real_distribution<float> unit(0.0f, 1.0f);
-
-                // Orthonormal basis perpendicular to the motion direction, used
-                // to scatter spawn points across the trail cross-section so the
-                // trail fills a volume instead of collapsing onto a thin line.
-                const Vector3f offset_helper =
-                    std::fabs(motion_dir.y()) < 0.99f ? Vector3f(0.0f, 1.0f, 0.0f)
-                                                      : Vector3f(1.0f, 0.0f, 0.0f);
-                const Vector3f offset_axis_a = motion_dir.cross(offset_helper).normalized();
-                const Vector3f offset_axis_b = motion_dir.cross(offset_axis_a).normalized();
 
                 if (emitting_sparks) {
                     emit_accumulator_ += config.emission_rate * dt;
@@ -485,14 +460,10 @@ void ParticleTrail::update(const Scene& scene, float dt)
                     for (int b = 0; b < bursts; ++b) {
                         const float fraction =
                             (static_cast<float>(b) + 0.5f) / static_cast<float>(bursts);
-                        const float    offset_angle  = unit(rng_) * 2.0f * pi<float>();
-                        const float    offset_radius = config.spawn_radius * std::sqrt(unit(rng_));
-                        const Vector3f spawn_offset =
-                            (offset_axis_a * std::cos(offset_angle)
-                             + offset_axis_b * std::sin(offset_angle))
-                            * offset_radius;
-                        const Vector3f spawn_position = last_center_ + delta * fraction
-                                                      - motion_dir * trailing_offset + spawn_offset;
+                        const float    jitter_radius = bbox_radius * (0.8f + 0.2f * unit(rng_));
+                        const Vector3f spawn_offset  = random_sphere_direction(rng_) * jitter_radius;
+                        const Vector3f spawn_position =
+                            last_center_ + delta * fraction + spawn_offset;
                         Vector3f spawn_velocity = emitter_velocity_ * emitter_velocity_inherit;
                         if (config.initial_speed > 0.0f) {
                             const Vector3f direction =
@@ -514,19 +485,13 @@ void ParticleTrail::update(const Scene& scene, float dt)
                         smoke_emit_accumulator_ -= static_cast<float>(bursts);
 
                     const float lifetime = std::max(config.smoke_lifetime, 0.01f);
-                    const float smoke_offset =
-                        trailing_offset + config.smoke_size_start * 0.5f;
                     for (int b = 0; b < bursts; ++b) {
                         const float fraction =
                             (static_cast<float>(b) + 0.5f) / static_cast<float>(bursts);
-                        const float    offset_angle  = unit(rng_) * 2.0f * pi<float>();
-                        const float    offset_radius = config.spawn_radius * std::sqrt(unit(rng_));
-                        const Vector3f spawn_offset =
-                            (offset_axis_a * std::cos(offset_angle)
-                             + offset_axis_b * std::sin(offset_angle))
-                            * offset_radius;
-                        const Vector3f spawn_position = last_center_ + delta * fraction
-                                                      - motion_dir * smoke_offset + spawn_offset;
+                        const float    jitter_radius = bbox_radius * (0.8f + 0.2f * unit(rng_));
+                        const Vector3f spawn_offset  = random_sphere_direction(rng_) * jitter_radius;
+                        const Vector3f spawn_position =
+                            last_center_ + delta * fraction + spawn_offset;
                         // Rise upward, inherit a little emitter motion and add a
                         // small lateral jitter so puffs spread out.
                         const Vector3f lateral(unit(rng_) - 0.5f, 0.0f, unit(rng_) - 0.5f);
@@ -557,15 +522,11 @@ void ParticleTrail::update(const Scene& scene, float dt)
                         for (int b = 0; b < bursts; ++b) {
                             const float fraction =
                                 (static_cast<float>(b) + 0.5f) / static_cast<float>(bursts);
-                            const float    offset_angle = unit(rng_) * 2.0f * pi<float>();
-                            const float    offset_r = config.moon_spawn_radius * unit(rng_);
+                            const float    jitter_radius = bbox_radius * (0.8f + 0.2f * unit(rng_));
                             const Vector3f spawn_offset =
-                                (offset_axis_a * std::cos(offset_angle)
-                                 + offset_axis_b * std::sin(offset_angle))
-                                * offset_r;
-                            const Vector3f spawn_position = last_center_ + delta * fraction
-                                                          - motion_dir * trailing_offset
-                                                          + spawn_offset;
+                                random_sphere_direction(rng_) * jitter_radius;
+                            const Vector3f spawn_position =
+                                last_center_ + delta * fraction + spawn_offset;
                             const Vector3f drift_dir = random_sphere_direction(rng_);
                             const Vector3f spawn_velocity =
                                 emitter_velocity_ * 0.03f
@@ -593,16 +554,11 @@ void ParticleTrail::update(const Scene& scene, float dt)
                         for (int b = 0; b < bursts; ++b) {
                             const float fraction =
                                 (static_cast<float>(b) + 0.5f) / static_cast<float>(bursts);
-                            const float    offset_angle = unit(rng_) * 2.0f * pi<float>();
-                            const float    offset_radius =
-                                config.moon_spawn_radius * std::sqrt(unit(rng_));
+                            const float    jitter_radius = bbox_radius * (0.8f + 0.2f * unit(rng_));
                             const Vector3f spawn_offset =
-                                (offset_axis_a * std::cos(offset_angle)
-                                 + offset_axis_b * std::sin(offset_angle))
-                                * offset_radius;
-                            const Vector3f spawn_position = last_center_ + delta * fraction
-                                                          - motion_dir * trailing_offset
-                                                          + spawn_offset;
+                                random_sphere_direction(rng_) * jitter_radius;
+                            const Vector3f spawn_position =
+                                last_center_ + delta * fraction + spawn_offset;
                             const Vector3f direction = random_sphere_direction(rng_);
                             const float    speed =
                                 config.moon_initial_speed * (0.4f + 0.8f * unit(rng_));
@@ -627,8 +583,7 @@ void ParticleTrail::update(const Scene& scene, float dt)
                 if (trail_mode_on && config.burst_enabled && burst_cooldown_ <= 0.0f
                     && emitter_velocity_.norm() > config.burst_threshold) {
                     burst_cooldown_ = std::max(config.burst_cooldown, 0.05f);
-                    const Vector3f burst_center =
-                        emitter_center - motion_dir * trailing_offset * 0.35f;
+                    const Vector3f burst_center = emitter_center;
                     const float burst_life = std::max(config.burst_lifetime, 0.05f);
                     if (config.moon_enabled && moon_capacity_ > 0) {
                         spawn_moon(
@@ -645,12 +600,8 @@ void ParticleTrail::update(const Scene& scene, float dt)
                                 random_cone_direction(rng_, -motion_dir, cone_rad);
                             const float spd =
                                 config.burst_speed * (0.65f + 0.70f * unit(rng_));
-                            const float offset_angle = unit(rng_) * 2.0f * pi<float>();
-                            const float offset_r     = config.spawn_radius * unit(rng_);
-                            const Vector3f lateral =
-                                (offset_axis_a * std::cos(offset_angle)
-                                 + offset_axis_b * std::sin(offset_angle))
-                                * offset_r;
+                            const float    jitter_radius = bbox_radius * (0.8f + 0.2f * unit(rng_));
+                            const Vector3f lateral = random_sphere_direction(rng_) * jitter_radius;
                             spawn_spark(
                                 burst_center + lateral,
                                 dir * spd,

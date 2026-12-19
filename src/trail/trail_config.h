@@ -108,8 +108,10 @@ struct TrailConfig
     bool sparks_enabled = false;
     bool moon_enabled   = true;
 
-    // Shared lateral spawn radius for smoke/sparks; moons use their own field.
-    float spawn_radius = 0.12f;
+    // Spawn points scatter on a thin shell around the object's bounding sphere
+    // (this scale × bounding-sphere radius) so particles well up from all around
+    // the silhouette instead of a single trailing point.
+    float spawn_sphere_scale = 0.3f;
 
     // Smoke layer: alpha blended so it keeps a sense of volume and occludes the
     // background. Puffs grow and fade over their life, drift upward, slow down
@@ -140,7 +142,6 @@ struct TrailConfig
     float           moon_lifetime       = 1.15f;
     float           moon_size           = 0.08f;
     float           moon_size_end_scale = 0.55f;
-    float           moon_spawn_radius   = 0.06f;
     float           moon_initial_speed  = 0.08f;
     float           moon_drag           = 2.00f;
     float           moon_rise           = 0.04f;
