@@ -27,7 +27,10 @@ constexpr unsigned int life_location     = 2;
 constexpr float fade_start_ratio         = 0.6f;
 constexpr float teleport_distance        = 1.0f;
 constexpr int   max_bursts_per_frame     = 64;
-constexpr float emitter_velocity_inherit = 0.1f;
+constexpr float emitter_velocity_inherit = 0.05f;
+constexpr float moon_velocity_inherit    = 0.02f;
+constexpr float max_inherit_speed        = 0.6f;
+constexpr float base_air_drag            = 0.8f;
 
 // Smoke rises slightly against gravity (buoyancy) while drag slows it down.
 constexpr float smoke_buoyancy = 0.4f;
@@ -58,6 +61,28 @@ Vector3f random_sphere_direction(std::mt19937& rng)
     const float sin_theta = std::sqrt(std::max(0.0f, 1.0f - cos_theta * cos_theta));
     const float phi       = unit(rng) * 2.0f * pi<float>();
     return Vector3f(sin_theta * std::cos(phi), cos_theta, sin_theta * std::sin(phi));
+}
+
+// Emitter velocity a freshly spawned particle inherits, scaled then clamped so
+// a fast (accelerating) emitter never injects an unbounded forward velocity.
+Vector3f inherit_velocity(const Vector3f& emitter_velocity, float factor)
+{
+    Vector3f    inherited = emitter_velocity * factor;
+    const float magnitude = inherited.norm();
+    if (magnitude > max_inherit_speed)
+        inherited *= max_inherit_speed / magnitude;
+    return inherited;
+}
+
+// Single damping integration step shared by every particle layer: apply
+// acceleration, bleed speed through drag (with a base air-drag floor so weakly
+// damped presets still settle), then advance position. This keeps inherited
+// emitter velocity from carrying particles along the motion direction.
+void integrate_particle(Particle& particle, const Vector3f& accel, float layer_drag, float dt)
+{
+    particle.velocity += accel * dt;
+    particle.velocity *= std::exp(-std::max(layer_drag, base_air_drag) * dt);
+    particle.position += particle.velocity * dt;
 }
 } // namespace
 
@@ -464,7 +489,8 @@ void ParticleTrail::update(const Scene& scene, float dt)
                         const Vector3f spawn_offset  = random_sphere_direction(rng_) * jitter_radius;
                         const Vector3f spawn_position =
                             last_center_ + delta * fraction + spawn_offset;
-                        Vector3f spawn_velocity = emitter_velocity_ * emitter_velocity_inherit;
+                        Vector3f spawn_velocity =
+                            inherit_velocity(emitter_velocity_, emitter_velocity_inherit);
                         if (config.initial_speed > 0.0f) {
                             const Vector3f direction =
                                 random_cone_direction(rng_, base_dir, half_angle);
@@ -497,7 +523,7 @@ void ParticleTrail::update(const Scene& scene, float dt)
                         const Vector3f lateral(unit(rng_) - 0.5f, 0.0f, unit(rng_) - 0.5f);
                         const Vector3f spawn_velocity =
                             Vector3f(0.0f, config.smoke_rise, 0.0f)
-                            + emitter_velocity_ * emitter_velocity_inherit
+                            + inherit_velocity(emitter_velocity_, emitter_velocity_inherit)
                             + lateral * (config.smoke_size_start * 2.0f);
                         const float spin =
                             (unit(rng_) - 0.5f) * 2.0f * config.smoke_spin;
@@ -529,7 +555,7 @@ void ParticleTrail::update(const Scene& scene, float dt)
                                 last_center_ + delta * fraction + spawn_offset;
                             const Vector3f drift_dir = random_sphere_direction(rng_);
                             const Vector3f spawn_velocity =
-                                emitter_velocity_ * 0.03f
+                                inherit_velocity(emitter_velocity_, moon_velocity_inherit)
                                 + drift_dir * (config.moon_initial_speed * unit(rng_))
                                 + Vector3f(
                                     0.0f, config.moon_rise * (0.5f + 0.5f * unit(rng_)), 0.0f
@@ -563,7 +589,8 @@ void ParticleTrail::update(const Scene& scene, float dt)
                             const float    speed =
                                 config.moon_initial_speed * (0.4f + 0.8f * unit(rng_));
                             const Vector3f spawn_velocity =
-                                emitter_velocity_ * emitter_velocity_inherit + direction * speed
+                                inherit_velocity(emitter_velocity_, emitter_velocity_inherit)
+                                + direction * speed
                                 + Vector3f(0.0f, config.moon_rise * (0.5f + unit(rng_)), 0.0f);
                             const float seed       = unit(rng_);
                             const float rotation   = seed * 6.2831853f;
@@ -657,10 +684,7 @@ void ParticleTrail::update(const Scene& scene, float dt)
             }
         }
 
-        particle.velocity += acceleration * dt;
-        if (config.drag > 0.0f)
-            particle.velocity *= std::exp(-config.drag * dt);
-        particle.position += particle.velocity * dt;
+        integrate_particle(particle, acceleration, config.drag, dt);
     }
 
     // ---- simulate smoke layer: buoyancy + drag + slow rotation ----
@@ -678,10 +702,7 @@ void ParticleTrail::update(const Scene& scene, float dt)
                            ? ParticleState::Fading
                            : ParticleState::Alive;
 
-        particle.velocity.y() += smoke_buoyancy * dt;
-        if (smoke_drag > 0.0f)
-            particle.velocity *= std::exp(-smoke_drag * dt);
-        particle.position += particle.velocity * dt;
+        integrate_particle(particle, Vector3f(0.0f, smoke_buoyancy, 0.0f), smoke_drag, dt);
         particle.rotation += particle.spin * dt;
     }
 
@@ -700,11 +721,10 @@ void ParticleTrail::update(const Scene& scene, float dt)
                            ? ParticleState::Fading
                            : ParticleState::Alive;
 
-        if (config.motion == TrailMotionPreset::Gravity)
-            particle.velocity.y() -= config.gravity * dt * 0.35f;
-        if (moon_drag > 0.0f)
-            particle.velocity *= std::exp(-moon_drag * dt);
-        particle.position += particle.velocity * dt;
+        const Vector3f moon_accel = config.motion == TrailMotionPreset::Gravity
+                                      ? Vector3f(0.0f, -config.gravity * 0.35f, 0.0f)
+                                      : Vector3f::Zero();
+        integrate_particle(particle, moon_accel, moon_drag, dt);
         particle.rotation += particle.spin * dt;
     }
 }
