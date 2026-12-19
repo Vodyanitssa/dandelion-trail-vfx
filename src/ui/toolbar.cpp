@@ -755,8 +755,8 @@ void apply_fire_style(TrailConfig& config)
     config.blend                   = TrailBlendMode::Additive;
     config.lifetime                = 1.0f;
     config.max_segments            = 64;
-    config.width_head              = 0.25f;
-    config.width_tail              = 0.02f;
+    config.width_head              = 0.60f;
+    config.width_tail              = 0.12f;
     config.color_head              = Vector3f(0.30f, 0.80f, 1.00f);
     config.color_mid               = Vector3f(0.55f, 0.95f, 1.00f);
     config.color_tail              = Vector3f(0.10f, 0.15f, 0.60f);
