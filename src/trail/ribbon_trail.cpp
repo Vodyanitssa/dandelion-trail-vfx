@@ -23,6 +23,7 @@ namespace {
 constexpr unsigned int position_location = 0;
 constexpr unsigned int uv_location       = 1;
 constexpr unsigned int life_location     = 2;
+constexpr int          max_new_per_frame  = 4;
 } // namespace
 
 RibbonTrail::~RibbonTrail()
@@ -46,6 +47,7 @@ void RibbonTrail::release()
     nodes_.clear();
     cumulative_arc_    = 0.0f;
     last_trail_length_ = 0.0f;
+    last_update_now_   = -1.0f;
     source_object_     = nullptr;
     bounds_object_     = nullptr;
     has_source_        = false;
@@ -58,6 +60,7 @@ void RibbonTrail::clear()
     nodes_.clear();
     cumulative_arc_    = 0.0f;
     last_trail_length_ = 0.0f;
+    last_update_now_   = -1.0f;
     source_object_     = nullptr;
     has_source_        = false;
     bounds_object_     = nullptr;
@@ -183,6 +186,11 @@ void RibbonTrail::initialize()
 void RibbonTrail::update(const Scene& scene, float now)
 {
     const TrailConfig& config = trail_config();
+
+    float dt = (last_update_now_ >= 0.0f) ? (now - last_update_now_) : (1.0f / 60.0f);
+    dt       = std::clamp(dt, 0.0f, 0.1f);
+    last_update_now_ = now;
+
     const Object*      src    = scene.selected_object;
     const bool active         = src != nullptr && config.enabled
                              && (config.mode == TrailMode::Ribbon || config.mode == TrailMode::Both);
@@ -245,15 +253,15 @@ void RibbonTrail::update(const Scene& scene, float now)
     const float    dist     = delta.norm();
 
     if (dist >= min_dist) {
-        // Fast movement: fill the gap with interpolated nodes spaced at most
-        // min_dist apart so the ribbon stays smooth instead of a long chord.
+        // Spread this frame's displacement across a few interpolated nodes so the
+        // ribbon stays continuous; the last node lands exactly on the target.
         const int steps =
-            std::min(max_nodes, std::max(1, static_cast<int>(std::ceil(dist / min_dist))));
-        const float t0       = nodes_.front().birth;
-        const float arc_base = cumulative_arc_;
+            std::min(max_new_per_frame, std::max(1, static_cast<int>(std::ceil(dist / min_dist))));
+        const float born_start = now - dt;
+        const float arc_base   = cumulative_arc_;
         for (int k = 1; k <= steps; ++k) {
             const float a     = static_cast<float>(k) / static_cast<float>(steps);
-            const float birth = t0 + a * (now - t0);
+            const float birth = born_start + a * dt;
             nodes_.push_front({head_pos + delta * a, birth, arc_base + dist * a});
         }
         cumulative_arc_ = arc_base + dist;
@@ -344,7 +352,7 @@ void RibbonTrail::build_geometry(const Camera& camera, float now)
         const float time_life = std::clamp(
             1.0f - (now - nodes_[static_cast<std::size_t>(i)].birth) / lifetime, 0.0f, 1.0f
         );
-        const float life = std::min(time_life, 1.0f - u);
+        const float life = time_life;
         // For Silk, keep the mid-section gracefully broad and airy before tapering.
         const float taper =
             (config.shader == TrailShaderPreset::Silk) ? std::pow(u, 1.45f) : u;

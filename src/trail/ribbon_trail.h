@@ -62,6 +62,7 @@ private:
     std::deque<Node> nodes_;
     float            cumulative_arc_    = 0.0f;
     float            last_trail_length_ = 0.0f;
+    float            last_update_now_  = -1.0f;
     const void*      source_object_     = nullptr;
     std::size_t      source_id_         = 0;
     bool             has_source_        = false;

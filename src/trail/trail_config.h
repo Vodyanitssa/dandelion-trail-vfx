@@ -55,7 +55,7 @@ struct TrailConfig
     // Lifetime and spawn budget.
     float lifetime          = 1.2f;
     float particle_lifetime = 0.40f;
-    int   max_segments      = 96;
+    int   max_segments      = 320;
     int   max_particles     = 512;
     float emission_rate     = 18.0f;
 

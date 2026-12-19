@@ -80,7 +80,7 @@ void main()
     float head_in    = smoothstep(0.0, 0.05, u);
     float life_fade  = pow(life, 1.35);
     float erosion    = smoothstep(0.0, 0.45, life + (noise_a - 0.5) * uNoiseStrength * 1.2);
-    float tail_fade  = smoothstep(1.0, 0.65, u);
+    float tail_fade  = smoothstep(1.0, 0.5, u);
     float envelope   = head_in * life_fade * erosion * tail_fade;
     if (envelope <= 0.0005) {
         fragment_color = vec4(0.0);
